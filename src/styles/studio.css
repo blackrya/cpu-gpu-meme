@@ -301,15 +301,23 @@ html, body {
   line-height: 34px;
 }
 
-.wb-select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding: 0 28px 0 11px;
-  line-height: normal;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+select.wb-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  height: 38px;
+  padding: 0 32px 0 12px;
+  line-height: 36px;
+  vertical-align: middle;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 9px center;
+  background-position: right 10px center;
+  background-size: 13px 13px;
   cursor: pointer;
+}
+
+select.wb-select::-ms-expand {
+  display: none;
 }
 
 .wb-input:focus,

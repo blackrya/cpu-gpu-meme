@@ -114,6 +114,10 @@ export interface UiStrings {
   pacings: Record<PacingPreset, string>;
   toastPasted: string;
   toastUrlErr: string;
+  iconPickerTitle: string;
+  iconNone: string;
+  iconCustomPh: string;
+  iconUpload: string;
 }
 
 export const STRINGS: Record<LangCode, UiStrings> = {
@@ -212,7 +216,11 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       classic: "Full Classic (~30s)"
     },
     toastPasted: "Image loaded from clipboard!",
-    toastUrlErr: "Could not load image from URL."
+    toastUrlErr: "Could not load image from URL.",
+    iconPickerTitle: "Card Icon",
+    iconNone: "None",
+    iconCustomPh: "Custom emoji...",
+    iconUpload: "Upload"
   },
   vi: {
     brandSub: "Studio Video Đua Phần Cứng",
@@ -309,7 +317,11 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       classic: "Đầy Đủ (~30s)"
     },
     toastPasted: "Đã dán ảnh từ clipboard!",
-    toastUrlErr: "Không tải được ảnh từ đường dẫn này."
+    toastUrlErr: "Không tải được ảnh từ đường dẫn này.",
+    iconPickerTitle: "Chọn Icon Card",
+    iconNone: "Tắt icon",
+    iconCustomPh: "Dán emoji...",
+    iconUpload: "Tải ảnh"
   },
   ja: {
     brandSub: "ハードウェア描画レース動画スタジオ",
@@ -406,7 +418,11 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       classic: "クラシック (~30秒)"
     },
     toastPasted: "クリップボードから画像を読み込みました！",
-    toastUrlErr: "URLから画像を読み込めませんでした。"
+    toastUrlErr: "URLから画像を読み込めませんでした。",
+    iconPickerTitle: "カードアイコン",
+    iconNone: "なし",
+    iconCustomPh: "絵文字を入力...",
+    iconUpload: "アップロード"
   },
   zh: {
     brandSub: "硬件绘图竞速视频工坊",
@@ -503,7 +519,11 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       classic: "完整经典 (~30秒)"
     },
     toastPasted: "已从剪贴板载入图片！",
-    toastUrlErr: "无法从该链接加载图片。"
+    toastUrlErr: "无法从该链接加载图片。",
+    iconPickerTitle: "选择卡片图标",
+    iconNone: "无图标",
+    iconCustomPh: "输入自定义表情...",
+    iconUpload: "上传图标"
   },
   ko: {
     brandSub: "하드웨어 드로잉 레이스 스튜디오",
@@ -600,7 +620,11 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       classic: "풀 클래식 (~30초)"
     },
     toastPasted: "클립보드에서 이미지를 불러왔습니다!",
-    toastUrlErr: "URL에서 이미지를 불러올 수 없습니다."
+    toastUrlErr: "URL에서 이미지를 불러올 수 없습니다.",
+    iconPickerTitle: "카드 아이콘",
+    iconNone: "없음",
+    iconCustomPh: "이모지 입력...",
+    iconUpload: "업로드"
   }
 };
 

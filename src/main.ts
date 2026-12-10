@@ -364,9 +364,13 @@ function bootstrap(): void {
     setText("txt-export-hint", s.exportHint);
     setText("btn-restart", s.btnRestart);
     setText("btn-jump-climax", s.btnClimax);
+    setText("txt-icon-picker-title", s.iconPickerTitle);
+    setText("btn-icon-none", s.iconNone);
+    setText("btn-upload-mini-icon", s.iconUpload);
 
     (document.getElementById("input-img-url") as HTMLInputElement).placeholder = s.pastePlaceholder;
     (document.getElementById("input-prompt-subject") as HTMLInputElement).placeholder = s.promptSubjectPh;
+    (document.getElementById("inp-custom-icon") as HTMLInputElement).placeholder = s.iconCustomPh;
 
     syncPlayButton();
     syncLangPickerUi();
