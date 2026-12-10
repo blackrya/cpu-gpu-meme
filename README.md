@@ -1,4 +1,4 @@
-# CPU vs GPU Studio (`cpugpu`)
+# CPU vs GPU Meme Studio (`cpu-gpu-meme`)
 
 Turn any image into a viral 60fps **CPU vs High-End CPU vs GPU vs Super GPU** hardware-race animation right in your browser — 100% client-side, zero login, zero server cost.
 

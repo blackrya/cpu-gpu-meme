@@ -53,7 +53,7 @@ export async function onRequestGet(context) {
     const upstream = await fetch(target.toString(), {
       redirect: "follow",
       headers: {
-        "User-Agent": "cpugpu-img-proxy/1.0",
+        "User-Agent": "cpu-gpu-meme-img-proxy/1.0",
         Accept: "image/avif,image/webp,image/png,image/jpeg,image/svg+xml,image/*;q=0.8"
       }
     });

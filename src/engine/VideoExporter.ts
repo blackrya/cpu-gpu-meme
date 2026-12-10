@@ -83,7 +83,7 @@ export async function exportRaceVideo(
       muxer.finalize();
       onProgress(100);
       const blob = new Blob([target.buffer], { type: "video/mp4" });
-      return { blob, ext: "mp4", filename: `cpugpu-${config.effect}-${config.layout}.mp4` };
+      return { blob, ext: "mp4", filename: `cpu-gpu-meme-${config.effect}-${config.layout}.mp4` };
     } catch {
       // Gracefully fall through to MediaRecorder
     }
@@ -153,5 +153,5 @@ export async function exportRaceVideo(
   const blob = await donePromise;
   onProgress(100);
   const ext = isMp4 ? "mp4" : "webm";
-  return { blob, ext, filename: `cpugpu-${config.effect}-${config.layout}.${ext}` };
+  return { blob, ext, filename: `cpu-gpu-meme-${config.effect}-${config.layout}.${ext}` };
 }
