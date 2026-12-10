@@ -61,8 +61,21 @@ function detectLang(): LangCode {
   return "en";
 }
 
+function trackEvent(event: string, meta?: Record<string, unknown>): void {
+  try {
+    if (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") return;
+    void fetch("/api/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event, ...meta }),
+      keepalive: true
+    }).catch(() => {});
+  } catch {}
+}
+
 function bootstrap(): void {
   preloadCardIcons();
+  trackEvent("cpugpu_view");
 
   const config: StudioConfig = {
     lang: detectLang(),
@@ -914,6 +927,12 @@ function bootstrap(): void {
       a.download = res.filename;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      trackEvent("cpugpu_export", {
+        effect: config.effect,
+        layout: config.layout,
+        quality: config.exportQuality,
+        fps: config.exportFps
+      });
       showToast(STRINGS[config.lang].exportDoneMsg);
     } catch (err) {
       const isAbort = err instanceof DOMException && err.name === "AbortError";
