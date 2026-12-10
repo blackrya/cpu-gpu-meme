@@ -256,6 +256,81 @@ export class RaceRenderer {
   private lastTierTick: [boolean, boolean, boolean] = [false, false, false];
   private climaxFired = false;
   private replayFired = false;
+  private maskCanvas: HTMLCanvasElement | null = null;
+  private maskCtx: CanvasRenderingContext2D | null = null;
+
+  private ensureMaskCanvas(size: number): CanvasRenderingContext2D {
+    if (!this.maskCanvas) {
+      this.maskCanvas = document.createElement("canvas");
+      this.maskCanvas.width = size;
+      this.maskCanvas.height = size;
+      this.maskCtx = this.maskCanvas.getContext("2d")!;
+    } else if (this.maskCanvas.width !== size || this.maskCanvas.height !== size) {
+      this.maskCanvas.width = size;
+      this.maskCanvas.height = size;
+    }
+    return this.maskCtx!;
+  }
+
+  /**
+   * Trace an ordered array of polylines onto `mCtx` up to `progress` (0..1) by exact arc-length
+   * with linear interpolation on the active segment, returning the EXACT normalized nib tip!
+   */
+  private tracePolylinesToMask(
+    mCtx: CanvasRenderingContext2D,
+    size: number,
+    strokes: { x: number; y: number }[][],
+    progress: number,
+    lineWidth: number
+  ): { x: number; y: number } {
+    if (!strokes.length) return { x: 0.5, y: 0.5 };
+    let totalLen = 0;
+    for (const st of strokes) {
+      for (let i = 1; i < st.length; i++) {
+        totalLen += Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y);
+      }
+    }
+    const targetDist = totalLen * clamp01(progress);
+    let acc = 0;
+    let tip = strokes[0][0];
+
+    mCtx.save();
+    mCtx.strokeStyle = "#ffffff";
+    mCtx.fillStyle = "#ffffff";
+    mCtx.lineWidth = lineWidth;
+    mCtx.lineCap = "round";
+    mCtx.lineJoin = "round";
+
+    for (const st of strokes) {
+      if (st.length < 2) continue;
+      if (acc >= targetDist && progress < 0.999) break;
+      mCtx.beginPath();
+      mCtx.moveTo(st[0].x * size, st[0].y * size);
+      tip = st[0];
+
+      for (let i = 1; i < st.length; i++) {
+        const prev = st[i - 1];
+        const cur = st[i];
+        const segLen = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+        if (acc + segLen <= targetDist || progress >= 0.999) {
+          mCtx.lineTo(cur.x * size, cur.y * size);
+          acc += segLen;
+          tip = cur;
+        } else {
+          const t = segLen > 1e-6 ? (targetDist - acc) / segLen : 0;
+          const nx = prev.x + (cur.x - prev.x) * t;
+          const ny = prev.y + (cur.y - prev.y) * t;
+          mCtx.lineTo(nx * size, ny * size);
+          tip = { x: nx, y: ny };
+          acc = targetDist;
+          break;
+        }
+      }
+      mCtx.stroke();
+    }
+    mCtx.restore();
+    return tip;
+  }
 
   resetAudioTriggers(): void {
     this.climaxFired = false;
@@ -593,7 +668,7 @@ export class RaceRenderer {
       }
     } else if (tool === "brush") {
       // Tilted artist paintbrush + tiny ink splatters around tip!
-      const wiggle = Math.sin(timeSec * 22) * 0.14;
+      const wiggle = Math.sin(timeSec * 22) * 0.05;
       ctx.translate(tipX, tipY);
       ctx.rotate(-0.62 + wiggle);
       ctx.fillStyle = "#1E293B";
@@ -635,8 +710,8 @@ export class RaceRenderer {
       ctx.fillRect(-5, -42, 10, 8);
       ctx.strokeRect(-5, -42, 10, 8);
     } else {
-      // DEFAULT: Hand Sketch Pen (tilted wooden/yellow pencil wiggling naturally!)
-      const wiggle = Math.sin(timeSec * 24) * 0.12;
+      // DEFAULT: Hand Sketch Pen (tilted wooden/yellow pencil — nib locked at (0,0)!)
+      const wiggle = Math.sin(timeSec * 24) * 0.05;
       ctx.translate(tipX, tipY);
       ctx.rotate(-0.68 + wiggle);
       // Graphite tip
@@ -702,51 +777,105 @@ export class RaceRenderer {
     let tipY = p.artY + p.artSize * 0.5;
 
     ctx.save();
-    if (pat === "strokes" && tiers.contourPoints.length > 10) {
-      // 1. HAND-DRAWN STROKES (Default!): Traces real ordered contours of the artwork with organic brush circles!
-      const pts = tiers.contourPoints;
-      const maxIdx = Math.max(1, Math.floor(pts.length * progress));
-      const brushR = Math.max(18, p.artSize * 0.145);
+    if (pat === "strokes" && tiers.contourStrokes.length > 0) {
+      // 1. HAND-DRAWN STROKES (100% Nib-Locked VideoScribe Mask!):
+      // Ink flows strictly out of the pen tip with tight 3.4% nib width — ZERO premature reveal!
+      const mSize = art.width;
+      const mCtx = this.ensureMaskCanvas(mSize);
+      mCtx.clearRect(0, 0, mSize, mSize);
+      mCtx.globalCompositeOperation = "source-over";
+
+      const outlineW = Math.max(12, mSize * 0.034);
+      let tipNorm = { x: 0.5, y: 0.5 };
+
+      if (p.tierIdx === 0 || tiers.hatchStrokes.length === 0) {
+        // Tier 0 (CPU Line-Art): pure contour tracing stroke-by-stroke!
+        tipNorm = this.tracePolylinesToMask(mCtx, mSize, tiers.contourStrokes, progress, outlineW);
+      } else {
+        // Tier 1+ (High-End CPU Shaded): Phase 1 (0..0.52) outlines, Phase 2 (0.52..1.0) diagonal zigzag pencil shading!
+        if (progress <= 0.52) {
+          tipNorm = this.tracePolylinesToMask(mCtx, mSize, tiers.contourStrokes, progress / 0.52, outlineW);
+        } else {
+          this.tracePolylinesToMask(mCtx, mSize, tiers.contourStrokes, 1, outlineW);
+          const hatchW = Math.max(20, mSize * 0.058);
+          tipNorm = this.tracePolylinesToMask(
+            mCtx,
+            mSize,
+            tiers.hatchStrokes,
+            (progress - 0.52) / 0.48,
+            hatchW
+          );
+        }
+      }
+
+      mCtx.globalCompositeOperation = "source-in";
+      mCtx.drawImage(art, 0, 0, mSize, mSize);
+      mCtx.globalCompositeOperation = "source-over";
 
       ctx.save();
-      ctx.beginPath();
-      for (let i = 0; i < maxIdx; i++) {
-        const px = p.artX + pts[i].x * p.artSize;
-        const py = p.artY + pts[i].y * p.artSize;
-        ctx.moveTo(px + brushR, py);
-        ctx.arc(px, py, brushR, 0, Math.PI * 2);
-      }
-      ctx.clip();
       if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
-      ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
+      ctx.drawImage(this.maskCanvas!, p.artX, p.artY, p.artSize, p.artSize);
       ctx.restore();
 
-      const last = pts[Math.min(pts.length - 1, maxIdx - 1)];
-      tipX = p.artX + last.x * p.artSize;
-      tipY = p.artY + last.y * p.artSize;
+      tipX = p.artX + tipNorm.x * p.artSize;
+      tipY = p.artY + tipNorm.y * p.artSize;
       this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
     } else if (pat === "spiral") {
-      // 3. CENTER SPIRAL OUT
-      const cx = p.artX + p.artSize * 0.5;
-      const cy = p.artY + p.artSize * 0.5;
-      const maxR = p.artSize * 0.74 * progress;
+      // 3. CENTER SPIRAL OUT (True Archimedean Spiral Mask — reveals strictly behind the nib!)
+      const mSize = art.width;
+      const mCtx = this.ensureMaskCanvas(mSize);
+      mCtx.clearRect(0, 0, mSize, mSize);
+      mCtx.globalCompositeOperation = "source-over";
+
+      const turns = 11;
+      const maxR = mSize * 0.72;
+      const thetaMax = turns * Math.PI * 2;
+      const thetaEnd = thetaMax * progress;
+      const steps = Math.max(8, Math.ceil(thetaEnd * 14));
+      const spiralW = (maxR / turns) * 1.24;
+
+      mCtx.save();
+      mCtx.strokeStyle = "#ffffff";
+      mCtx.lineWidth = spiralW;
+      mCtx.lineCap = "round";
+      mCtx.lineJoin = "round";
+      mCtx.beginPath();
+      let endX = mSize * 0.5;
+      let endY = mSize * 0.5;
+      for (let i = 0; i <= steps; i++) {
+        const th = (i / steps) * thetaEnd;
+        const r = (th / thetaMax) * maxR;
+        const sx = mSize * 0.5 + Math.cos(th) * r;
+        const sy = mSize * 0.5 + Math.sin(th) * r;
+        if (i === 0) mCtx.moveTo(sx, sy);
+        else mCtx.lineTo(sx, sy);
+        endX = sx;
+        endY = sy;
+      }
+      mCtx.stroke();
+      mCtx.restore();
+
+      mCtx.globalCompositeOperation = "source-in";
+      mCtx.drawImage(art, 0, 0, mSize, mSize);
+      mCtx.globalCompositeOperation = "source-over";
+
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(4, maxR), 0, Math.PI * 2);
-      ctx.clip();
       if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
-      ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
+      ctx.drawImage(this.maskCanvas!, p.artX, p.artY, p.artSize, p.artSize);
       ctx.restore();
-      const ang = progress * Math.PI * 14;
-      tipX = cx + Math.cos(ang) * maxR * 0.82;
-      tipY = cy + Math.sin(ang) * maxR * 0.82;
+
+      tipX = p.artX + (endX / mSize) * p.artSize;
+      tipY = p.artY + (endY / mSize) * p.artSize;
       this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
     } else if (pat === "tiles") {
-      // 4. MULTI-CORE TILES
+      // 4. MULTI-CORE TILES (Boustrophedon 6-row sweep inside each tile — 100% tip-locked!)
       const g = 3;
       const tw = p.artSize / g;
       const total = g * g;
       const activeFloat = progress * total;
+      const subRows = 6;
+      const subRowH = tw / subRows;
+
       for (let idx = 0; idx < total; idx++) {
         const localP = clamp01(activeFloat - idx);
         if (localP <= 0) continue;
@@ -754,21 +883,34 @@ export class RaceRenderer {
         const r = Math.floor(idx / g);
         const tx = p.artX + c * tw;
         const ty = p.artY + r * tw;
+
         ctx.save();
         ctx.beginPath();
-        ctx.rect(tx, ty, tw + 0.5, tw * localP + 0.5);
+        if (localP >= 0.995) {
+          ctx.rect(tx, ty, tw + 0.5, tw + 0.5);
+        } else {
+          const rf = localP * subRows;
+          const curR = Math.min(subRows - 1, Math.floor(rf));
+          const colP = rf - curR;
+          if (curR > 0) ctx.rect(tx, ty, tw + 0.5, curR * subRowH + 0.5);
+          const ry = ty + curR * subRowH;
+          if (curR % 2 === 0) {
+            ctx.rect(tx, ry, tw * colP + 0.5, subRowH + 0.5);
+            tipX = tx + tw * colP;
+          } else {
+            ctx.rect(tx + tw * (1 - colP), ry, tw * colP + 0.5, subRowH + 0.5);
+            tipX = tx + tw * (1 - colP);
+          }
+          tipY = ry + subRowH * 0.5;
+        }
         ctx.clip();
         if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
         ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
         ctx.restore();
-        if (localP < 0.98) {
-          tipX = tx + tw * (0.2 + 0.6 * (Math.sin(timeSec * 18 + idx) * 0.5 + 0.5));
-          tipY = ty + tw * localP;
-        }
       }
       this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
     } else if (pat === "stipple") {
-      // 5. STIPPLE DOTS
+      // 5. STIPPLE DOTS (Boustrophedon-ordered dots — pen moves smoothly row-by-row!)
       const count = Math.floor(tiers.particles.length * progress);
       for (let i = 0; i < count; i++) {
         const pt = tiers.particles[i];
@@ -786,21 +928,36 @@ export class RaceRenderer {
       }
       this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
     } else {
-      // 2. X-Y SCANLINE
+      // 2. X-Y SCANLINE (True 24-row Boustrophedon Plotter — reveals strictly behind exact tipX!)
       const bandH = p.artSize / armCount;
+      const rows = Math.max(8, Math.round(24 / armCount));
+      const rowH = bandH / rows;
+
       for (let a = 0; a < armCount; a++) {
         const bandTop = p.artY + a * bandH;
-        const revealH = bandH * progress;
+        const rf = progress * rows;
+        const curR = Math.min(rows - 1, Math.floor(rf));
+        const colP = rf - curR;
+        const isEven = curR % 2 === 0;
+        const penX = isEven ? p.artX + p.artSize * colP : p.artX + p.artSize * (1 - colP);
+        const penY = bandTop + (curR + 0.5) * rowH;
+
         ctx.save();
         ctx.beginPath();
-        ctx.rect(p.artX, bandTop, p.artSize, revealH);
+        if (curR > 0) {
+          ctx.rect(p.artX, bandTop, p.artSize, curR * rowH + 0.5);
+        }
+        const activeY = bandTop + curR * rowH;
+        if (isEven) {
+          ctx.rect(p.artX, activeY, p.artSize * colP + 0.5, rowH + 0.5);
+        } else {
+          ctx.rect(penX, activeY, p.artSize * colP + 0.5, rowH + 0.5);
+        }
         ctx.clip();
         if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
         ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
         ctx.restore();
-        const penY = bandTop + revealH;
-        const sweep = Math.sin(timeSec * (armCount === 1 ? 9 : 16) + a * 2.1) * 0.5 + 0.5;
-        const penX = p.artX + p.artSize * (0.12 + sweep * 0.76);
+
         this.drawToolAtTip(ctx, config.drawingTool, p, penX, penY, pal, timeSec);
       }
     }

@@ -224,14 +224,16 @@ function buildTiersFromColorCanvas(colorCanvas: HTMLCanvasElement): ProcessedTie
   c1.putImageData(img1, 0, 0);
   c2.putImageData(img2, 0, 0);
 
-  // Sample ~4,200 colorful opaque pixels for Paintball Gatling, Quantum Vortex & Supernova!
+  // Sample ~4,200 colorful opaque pixels in boustrophedon row order (for smooth Stipple + Paintball/Vortex)!
   const particles: PixelParticle[] = [];
   const step = Math.max(4, Math.round(size / 76));
+  let rowIdx = 0;
   for (let y = 0; y < size; y += step) {
+    const rowPts: PixelParticle[] = [];
     for (let x = 0; x < size; x += step) {
       const i = (y * size + x) * 4;
       if (sd[i + 3] < 40) continue;
-      particles.push({
+      rowPts.push({
         tx: x / size,
         ty: y / size,
         r: sd[i],
@@ -241,46 +243,107 @@ function buildTiersFromColorCanvas(colorCanvas: HTMLCanvasElement): ProcessedTie
         seed: ((x * 73856093) ^ (y * 19349663)) >>> 0
       });
     }
+    if (rowIdx % 2 === 1) rowPts.reverse();
+    for (const pt of rowPts) particles.push(pt);
+    rowIdx++;
   }
 
-  // Extract real ordered contour points (greedy nearest-neighbor trace along Sobel edges!)
-  // so "Hand-Drawn Strokes" traces actual outlines of ANY image like a real artist!
+  // Extract fine real Sobel contour polylines (with PEN LIFT when next edge > maxJump!)
   const rawEdges: { x: number; y: number }[] = [];
-  const eStep = Math.max(4, Math.round(size / 84));
+  const eStep = Math.max(3, Math.round(size / 128));
   for (let y = eStep; y < size - eStep; y += eStep) {
     for (let x = eStep; x < size - eStep; x += eStep) {
       const p = y * size + x;
-      if (alpha[p] > 30 && edge[p] > 42) {
+      if (alpha[p] > 30 && edge[p] > 40) {
         rawEdges.push({ x: x / size, y: y / size });
       }
     }
   }
+  // Subsample evenly only if > 1800 edge points to keep 60fps ultra-snappy
+  const edgePool =
+    rawEdges.length > 1800
+      ? rawEdges.filter((_, idx) => idx % Math.ceil(rawEdges.length / 1800) === 0)
+      : rawEdges;
+
+  const contourStrokes: { x: number; y: number }[][] = [];
   const contourPoints: { x: number; y: number }[] = [];
-  if (rawEdges.length > 0) {
-    const used = new Uint8Array(rawEdges.length);
-    let curIdx = 0;
-    used[0] = 1;
-    contourPoints.push(rawEdges[0]);
-    const maxPts = Math.min(rawEdges.length, 480);
-    for (let k = 1; k < maxPts; k++) {
-      const cur = rawEdges[curIdx];
-      let bestIdx = -1;
-      let bestDist = 1e9;
-      for (let j = 0; j < rawEdges.length; j++) {
-        if (used[j]) continue;
-        const dx = rawEdges[j].x - cur.x;
-        const dy = rawEdges[j].y - cur.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < bestDist) {
-          bestDist = d2;
-          bestIdx = j;
+  if (edgePool.length > 0) {
+    const used = new Uint8Array(edgePool.length);
+    const maxJumpSq = 0.038 * 0.038;
+    let remaining = edgePool.length;
+    let scanStart = 0;
+
+    while (remaining > 0) {
+      while (scanStart < edgePool.length && used[scanStart]) scanStart++;
+      if (scanStart >= edgePool.length) break;
+
+      let curIdx = scanStart;
+      used[curIdx] = 1;
+      remaining--;
+      const stroke: { x: number; y: number }[] = [edgePool[curIdx]];
+
+      while (true) {
+        const cur = edgePool[curIdx];
+        let bestIdx = -1;
+        let bestDist = maxJumpSq;
+        for (let j = scanStart; j < edgePool.length; j++) {
+          if (used[j]) continue;
+          const dx = edgePool[j].x - cur.x;
+          const dy = edgePool[j].y - cur.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestDist) {
+            bestDist = d2;
+            bestIdx = j;
+          }
         }
+        if (bestIdx < 0) break;
+        used[bestIdx] = 1;
+        remaining--;
+        curIdx = bestIdx;
+        stroke.push(edgePool[bestIdx]);
       }
-      if (bestIdx < 0) break;
-      used[bestIdx] = 1;
-      curIdx = bestIdx;
-      contourPoints.push(rawEdges[bestIdx]);
+
+      if (stroke.length >= 2) {
+        contourStrokes.push(stroke);
+      }
     }
+
+    // Sort longest major outlines first, then eyes/beak/inner details!
+    contourStrokes.sort((a, b) => b.length - a.length);
+    for (const s of contourStrokes) {
+      for (const pt of s) contourPoints.push(pt);
+    }
+  }
+
+  // Generate diagonal zigzag pencil-shading strokes covering opaque artwork interior (for Tier 1/2!)
+  const hatchStrokes: { x: number; y: number }[][] = [];
+  const hSpacing = Math.max(12, Math.round(size * 0.036));
+  const hSample = Math.max(8, Math.round(size * 0.024));
+  let diagIdx = 0;
+  for (let d = hSpacing; d < size * 2; d += hSpacing) {
+    const segs: { x: number; y: number }[][] = [];
+    let curSeg: { x: number; y: number }[] = [];
+    const xStart = Math.max(0, d - (size - 1));
+    const xEnd = Math.min(size - 1, d);
+    for (let x = xStart; x <= xEnd; x += hSample) {
+      const y = d - x;
+      if (y < 0 || y >= size) continue;
+      if (alpha[y * size + x] > 30) {
+        curSeg.push({ x: x / size, y: y / size });
+      } else if (curSeg.length >= 2) {
+        segs.push(curSeg);
+        curSeg = [];
+      } else {
+        curSeg = [];
+      }
+    }
+    if (curSeg.length >= 2) segs.push(curSeg);
+    if (diagIdx % 2 === 1) {
+      segs.reverse();
+      for (const sg of segs) sg.reverse();
+    }
+    for (const sg of segs) hatchStrokes.push(sg);
+    diagIdx++;
   }
 
   return {
@@ -290,7 +353,9 @@ function buildTiersFromColorCanvas(colorCanvas: HTMLCanvasElement): ProcessedTie
     gpuClay,
     superGpuColor: colorCanvas,
     particles,
-    contourPoints
+    contourPoints,
+    contourStrokes,
+    hatchStrokes
   };
 }
 
@@ -330,7 +395,9 @@ export function processFourCustomImages(
     gpuClay: c2,
     superGpuColor: c3,
     particles: full.particles,
-    contourPoints: full.contourPoints
+    contourPoints: full.contourPoints,
+    contourStrokes: full.contourStrokes,
+    hatchStrokes: full.hatchStrokes
   };
 }
 

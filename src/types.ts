@@ -53,6 +53,10 @@ export interface ProcessedTiers {
   particles: PixelParticle[];
   /** Ordered real contour points traced for Hand-Drawn Strokes reveal! */
   contourPoints: StrokePoint[];
+  /** Separate continuous contour polylines (pen lifts between strokes!) */
+  contourStrokes: StrokePoint[][];
+  /** Diagonal zigzag shading polylines covering opaque pixels for Tier 1/2 shading! */
+  hatchStrokes: StrokePoint[][];
 }
 
 export interface StudioConfig {
