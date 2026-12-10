@@ -1,6 +1,7 @@
 import "./styles/studio.css";
 import { buildAiPrompt, LABEL_PRESETS, LANG_LIST, STRINGS } from "./config/i18n";
 import { renderSampleToCanvas, SAMPLE_ARTS } from "./config/samples";
+import { CARD_ICONS, getCardIconDataUrl, MEME_EMOJIS, preloadCardIcons } from "./data/cardIcons";
 import { AudioEngine } from "./engine/AudioEngine";
 import {
   loadImageFromFile,
@@ -12,10 +13,13 @@ import {
 import { computeTimeline, getStageDimensions, RaceRenderer } from "./engine/RaceRenderer";
 import { exportRaceVideo } from "./engine/VideoExporter";
 import type {
+  DrawingPattern,
+  DrawingTool,
   LangCode,
   LayoutMode,
   PacingPreset,
   ProcessedTiers,
+  RaceMode,
   StageTheme,
   StudioConfig,
   SuperGpuEffect
@@ -31,6 +35,10 @@ const EFFECTS_ORDER: SuperGpuEffect[] = [
   "supernova",
   "holo"
 ];
+
+const RACE_MODES_ORDER: RaceMode[] = ["sequential", "parallel", "staggered", "climax_only"];
+const TOOLS_ORDER: DrawingTool[] = ["pen", "gantry", "brush", "laser_cnc", "mspaint"];
+const PATTERNS_ORDER: DrawingPattern[] = ["strokes", "scanline", "spiral", "tiles", "stipple"];
 
 const LAYOUTS_ORDER: LayoutMode[] = [
   "classic_2x2",
@@ -54,13 +62,19 @@ function detectLang(): LangCode {
 }
 
 function bootstrap(): void {
+  preloadCardIcons();
+
   const config: StudioConfig = {
     lang: detectLang(),
     uiTheme: "dark",
     title: "CPU vs GPU",
     subtitle: "Draw the duck",
     tierLabels: ["CPU", "High-End CPU", "GPU", "Super GPU"],
+    tierIcons: ["", "", "", ""],
     effect: "paintball",
+    raceMode: "sequential",
+    drawingTool: "pen",
+    drawingPattern: "strokes",
     layout: "classic_2x2",
     stageTheme: "cream",
     pacing: "balanced",
@@ -160,13 +174,59 @@ function bootstrap(): void {
       btn.addEventListener("click", () => {
         config.effect = fx;
         renderEffectsGrid();
-        const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+        const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
         timeSec = Math.max(0, tl.climaxStart - 0.15);
         playing = true;
         renderer.resetAudioTriggers();
         syncPlayButton();
       });
       grid.appendChild(btn);
+    });
+  }
+
+  function renderRaceControls(): void {
+    const s = STRINGS[config.lang];
+    const rmp = document.getElementById("race-mode-pills")!;
+    rmp.textContent = "";
+    RACE_MODES_ORDER.forEach((rm) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt-pill" + (config.raceMode === rm ? " active" : "");
+      btn.textContent = s.raceModes[rm];
+      btn.addEventListener("click", () => {
+        config.raceMode = rm;
+        renderRaceControls();
+        restartRace();
+      });
+      rmp.appendChild(btn);
+    });
+
+    const tp = document.getElementById("tool-pills")!;
+    tp.textContent = "";
+    TOOLS_ORDER.forEach((tool) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt-pill" + (config.drawingTool === tool ? " active" : "");
+      btn.textContent = s.drawingTools[tool];
+      btn.addEventListener("click", () => {
+        config.drawingTool = tool;
+        renderRaceControls();
+      });
+      tp.appendChild(btn);
+    });
+
+    const pp = document.getElementById("pattern-pills")!;
+    pp.textContent = "";
+    PATTERNS_ORDER.forEach((pat) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt-pill" + (config.drawingPattern === pat ? " active" : "");
+      btn.textContent = s.drawingPatterns[pat];
+      btn.addEventListener("click", () => {
+        config.drawingPattern = pat;
+        renderRaceControls();
+      });
+      pp.appendChild(btn);
     });
   }
 
@@ -284,6 +344,9 @@ function bootstrap(): void {
     setText("txt-prompt-heading", s.promptHeading);
     setText("btn-copy-prompt", s.btnCopyPrompt);
     setText("txt-fx-heading", s.fxHeading);
+    setText("txt-race-mode-heading", s.raceModeHeading);
+    setText("txt-tool-heading", s.toolHeading);
+    setText("txt-pattern-heading", s.patternHeading);
     setText("btn-random-fx", s.btnRandomFx);
     setText("txt-slowmo-lbl", s.slowMoLbl);
     setText("txt-sfx-lbl", s.sfxLbl);
@@ -306,31 +369,59 @@ function bootstrap(): void {
     (document.getElementById("input-prompt-subject") as HTMLInputElement).placeholder = s.promptSubjectPh;
 
     syncPlayButton();
+    syncLangPickerUi();
     renderEffectsGrid();
+    renderRaceControls();
     renderLayoutAndThemePills();
     renderSamplesGallery();
   }
 
-  // --- BIND ALL EVENTS ---
-  // Language & UI Theme
-  const selLang = document.getElementById("sel-lang") as HTMLSelectElement;
-  LANG_LIST.forEach((l) => {
-    const o = document.createElement("option");
-    o.value = l.code;
-    o.textContent = `${l.short} · ${l.label}`;
-    selLang.appendChild(o);
+  // --- CUSTOM LANGUAGE PICKER ---
+  const langPicker = document.getElementById("lang-picker")!;
+  const btnLang = document.getElementById("btn-lang")!;
+  const langFlagEl = document.getElementById("lang-flag")!;
+  const langLabelEl = document.getElementById("lang-label")!;
+  const langMenu = document.getElementById("lang-menu")!;
+
+  function syncLangPickerUi(): void {
+    const cur = LANG_LIST.find((x) => x.code === config.lang) || LANG_LIST[0];
+    langFlagEl.textContent = cur.flag;
+    langLabelEl.textContent = cur.label;
+    langMenu.textContent = "";
+    LANG_LIST.forEach((l) => {
+      const opt = document.createElement("button");
+      opt.type = "button";
+      opt.className = "lang-option" + (l.code === config.lang ? " active" : "");
+      opt.setAttribute("role", "option");
+      opt.setAttribute("aria-selected", String(l.code === config.lang));
+      opt.innerHTML = `<span class="lang-flag">${l.flag}</span><span>${l.label}</span>`;
+      opt.addEventListener("click", () => {
+        config.lang = l.code;
+        try {
+          localStorage.setItem("cpugpu_lang", config.lang);
+        } catch {}
+        if (activeSampleIdx >= 0) {
+          config.subtitle = SAMPLE_ARTS[activeSampleIdx].subtitle[config.lang];
+          (document.getElementById("inp-subtitle") as HTMLInputElement).value = config.subtitle;
+        }
+        langMenu.classList.add("hidden");
+        btnLang.setAttribute("aria-expanded", "false");
+        applyI18n();
+      });
+      langMenu.appendChild(opt);
+    });
+  }
+
+  btnLang.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isHidden = langMenu.classList.toggle("hidden");
+    btnLang.setAttribute("aria-expanded", String(!isHidden));
   });
-  selLang.value = config.lang;
-  selLang.addEventListener("change", () => {
-    config.lang = selLang.value as LangCode;
-    try {
-      localStorage.setItem("cpugpu_lang", config.lang);
-    } catch {}
-    if (activeSampleIdx >= 0) {
-      config.subtitle = SAMPLE_ARTS[activeSampleIdx].subtitle[config.lang];
-      (document.getElementById("inp-subtitle") as HTMLInputElement).value = config.subtitle;
+  document.addEventListener("click", (e) => {
+    if (!langPicker.contains(e.target as Node)) {
+      langMenu.classList.add("hidden");
+      btnLang.setAttribute("aria-expanded", "false");
     }
-    applyI18n();
   });
 
   document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
@@ -524,7 +615,7 @@ function bootstrap(): void {
     const pool = EFFECTS_ORDER.filter((x) => x !== config.effect);
     config.effect = pool[Math.floor(Math.random() * pool.length)];
     renderEffectsGrid();
-    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
     timeSec = Math.max(0, tl.climaxStart - 0.15);
     playing = true;
     renderer.resetAudioTriggers();
@@ -538,7 +629,146 @@ function bootstrap(): void {
     audio.setEnabled(config.sfxEnabled);
   });
 
-  // Titles & Tier Label Presets
+  // Titles, Tier Labels & 30+ Vector AI/Chip Icon Picker
+  function syncTierIconButtons(): void {
+    document.querySelectorAll<HTMLButtonElement>(".tier-icon-btn").forEach((btn) => {
+      const idx = Number(btn.dataset.tier || 0);
+      const token = (config.tierIcons[idx] || "").trim();
+      btn.textContent = "";
+      btn.classList.toggle("has-icon", Boolean(token));
+      if (!token) {
+        btn.textContent = "+";
+      } else if (token.startsWith("svg:")) {
+        const url = getCardIconDataUrl(token.slice(4));
+        if (url) {
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = token.slice(4);
+          btn.appendChild(img);
+        } else {
+          btn.textContent = "+";
+        }
+      } else if (token.startsWith("data:image/")) {
+        const img = document.createElement("img");
+        img.src = token;
+        img.alt = "custom";
+        btn.appendChild(img);
+      } else {
+        btn.textContent = token;
+      }
+    });
+  }
+
+  let activeIconTier = 0;
+  const iconPopover = document.getElementById("icon-picker-popover")!;
+  const iconGroupsEl = document.getElementById("icon-groups")!;
+  const inpCustomIcon = document.getElementById("inp-custom-icon") as HTMLInputElement;
+  const inpUploadMini = document.getElementById("inp-upload-mini-icon") as HTMLInputElement;
+
+  function renderIconGroups(): void {
+    iconGroupsEl.textContent = "";
+    const sections: { id: "ai_models" | "ai_coding" | "hardware"; title: string }[] = [
+      { id: "ai_models", title: "AI Models (12)" },
+      { id: "ai_coding", title: "AI Coding, Agents & Creative (10)" },
+      { id: "hardware", title: "Hardware & Chips (6)" }
+    ];
+
+    sections.forEach((sec) => {
+      const wrap = document.createElement("div");
+      const lbl = document.createElement("div");
+      lbl.className = "icon-group-lbl";
+      lbl.textContent = sec.title;
+      const grid = document.createElement("div");
+      grid.className = "icon-chip-grid";
+
+      CARD_ICONS.filter((c) => c.group === sec.id).forEach((ic) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "icon-chip";
+        chip.title = ic.name;
+        const img = document.createElement("img");
+        img.src = getCardIconDataUrl(ic.id) || "";
+        img.alt = ic.name;
+        chip.appendChild(img);
+        chip.addEventListener("click", () => {
+          config.tierIcons[activeIconTier] = `svg:${ic.id}`;
+          syncTierIconButtons();
+          iconPopover.classList.add("hidden");
+        });
+        grid.appendChild(chip);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(grid);
+      iconGroupsEl.appendChild(wrap);
+    });
+
+    // Meme & Human Emojis
+    const mWrap = document.createElement("div");
+    const mLbl = document.createElement("div");
+    mLbl.className = "icon-group-lbl";
+    mLbl.textContent = "Meme & Human Emoji (14)";
+    const mGrid = document.createElement("div");
+    mGrid.className = "icon-chip-grid";
+    MEME_EMOJIS.forEach((emoji) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "icon-chip";
+      chip.textContent = emoji;
+      chip.addEventListener("click", () => {
+        config.tierIcons[activeIconTier] = emoji;
+        syncTierIconButtons();
+        iconPopover.classList.add("hidden");
+      });
+      mGrid.appendChild(chip);
+    });
+    mWrap.appendChild(mLbl);
+    mWrap.appendChild(mGrid);
+    iconGroupsEl.appendChild(mWrap);
+  }
+  renderIconGroups();
+
+  document.querySelectorAll<HTMLButtonElement>(".tier-icon-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeIconTier = Number(btn.dataset.tier || 0);
+      const cur = config.tierIcons[activeIconTier] || "";
+      inpCustomIcon.value = cur.startsWith("svg:") || cur.startsWith("data:") ? "" : cur;
+      iconPopover.classList.remove("hidden");
+    });
+  });
+  document.getElementById("btn-icon-none")?.addEventListener("click", () => {
+    config.tierIcons[activeIconTier] = "";
+    syncTierIconButtons();
+    iconPopover.classList.add("hidden");
+  });
+  document.getElementById("btn-icon-close")?.addEventListener("click", () => {
+    iconPopover.classList.add("hidden");
+  });
+  iconPopover.addEventListener("click", (e) => {
+    if (e.target === iconPopover) iconPopover.classList.add("hidden");
+  });
+  document.getElementById("btn-apply-custom-icon")?.addEventListener("click", () => {
+    config.tierIcons[activeIconTier] = inpCustomIcon.value.trim();
+    syncTierIconButtons();
+    iconPopover.classList.add("hidden");
+  });
+  document.getElementById("btn-upload-mini-icon")?.addEventListener("click", () => {
+    inpUploadMini.click();
+  });
+  inpUploadMini.addEventListener("change", () => {
+    const f = inpUploadMini.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        config.tierIcons[activeIconTier] = reader.result;
+        syncTierIconButtons();
+        iconPopover.classList.add("hidden");
+      }
+    };
+    reader.readAsDataURL(f);
+    inpUploadMini.value = "";
+  });
+
   const selPreset = document.getElementById("sel-label-preset") as HTMLSelectElement;
   LABEL_PRESETS.forEach((pr) => {
     const o = document.createElement("option");
@@ -549,11 +779,16 @@ function bootstrap(): void {
   selPreset.addEventListener("change", () => {
     const pr = LABEL_PRESETS.find((x) => x.id === selPreset.value);
     if (!pr) return;
+    config.title = pr.title;
+    (document.getElementById("inp-title") as HTMLInputElement).value = pr.title;
     config.tierLabels = [...pr.labels] as [string, string, string, string];
+    config.tierIcons = [...pr.icons] as [string, string, string, string];
     for (let i = 0; i < 4; i++) {
       (document.getElementById(`inp-tier-${i}`) as HTMLInputElement).value = config.tierLabels[i];
     }
+    syncTierIconButtons();
   });
+  syncTierIconButtons();
   (document.getElementById("inp-title") as HTMLInputElement).addEventListener("input", (e) => {
     config.title = (e.target as HTMLInputElement).value;
   });
@@ -578,14 +813,14 @@ function bootstrap(): void {
   });
   document.getElementById("btn-jump-climax")?.addEventListener("click", () => {
     audio.ensureContext();
-    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
     timeSec = Math.max(0, tl.climaxStart - 0.15);
     playing = true;
     renderer.resetAudioTriggers();
     syncPlayButton();
   });
   scrubber.addEventListener("input", () => {
-    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
     timeSec = (Number(scrubber.value) / 1000) * tl.totalDuration;
     renderer.resetAudioTriggers();
   });
@@ -635,7 +870,7 @@ function bootstrap(): void {
   const tick = (now: number) => {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastRafMs) / 1000));
     lastRafMs = now;
-    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
 
     if (playing) {
       timeSec += dt;

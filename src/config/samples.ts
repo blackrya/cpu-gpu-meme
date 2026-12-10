@@ -1,728 +1,492 @@
 import type { SampleArt } from "../types";
 
-function radialCircle(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  r: number,
-  cLight: string,
-  cMid: string,
-  cDark: string,
-  stroke = "#1E1B2E",
-  lw = 14
-) {
-  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.08, x, y, r);
-  g.addColorStop(0, cLight);
-  g.addColorStop(0.6, cMid);
-  g.addColorStop(1, cDark);
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = g;
-  ctx.fill();
-  if (lw > 0) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lw;
-    ctx.stroke();
-  }
+/** Deterministic pseudo-random wobble so hand-drawn meme art has authentic shaky comic ink! */
+function hash(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
 }
 
-function drawCuteEye(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.fillStyle = "#171422";
+function wobblyEllipse(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  fill: string,
+  seed = 1,
+  lw = 16,
+  rot = 0
+) {
+  const steps = 28;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const j = (hash(seed * 97 + i * 13) - 0.5) * 14;
+    const px = Math.cos(a) * (rx + j);
+    const py = Math.sin(a) * (ry + j * 0.85);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  // Double-sketch hand-drawn comic ink outline
+  ctx.strokeStyle = "#181520";
+  ctx.lineWidth = lw;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function wobblyLine(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  lw = 14,
+  color = "#181520",
+  seed = 1
+) {
+  const segs = 6;
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(x - r * 0.3, y - r * 0.32, r * 0.36, 0, Math.PI * 2);
-  ctx.fill();
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const j = i === 0 || i === segs ? 0 : (hash(seed * 31 + i * 7) - 0.5) * 14;
+    const px = x1 + (x2 - x1) * t + j;
+    const py = y1 + (y2 - y1) * t - j * 0.6;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function derpyEye(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, pupilDx = 0, pupilDy = 0, seed = 1) {
+  wobblyEllipse(ctx, x, y, r, r * 1.06, "#FFFFFF", seed, 12);
+  ctx.fillStyle = "#14121C";
   ctx.beginPath();
-  ctx.arc(x + r * 0.3, y + r * 0.25, r * 0.16, 0, Math.PI * 2);
+  ctx.arc(x + pupilDx, y + pupilDy, Math.max(10, r * 0.36), 0, Math.PI * 2);
   ctx.fill();
+}
+
+function comicHatch(ctx: CanvasRenderingContext2D, x: number, y: number, count: number, len: number, angle = 0.6) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(24, 21, 32, 0.32)";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  for (let i = 0; i < count; i++) {
+    const ox = x + i * 16;
+    ctx.beginPath();
+    ctx.moveTo(ox, y);
+    ctx.lineTo(ox + Math.cos(angle) * len, y + Math.sin(angle) * len);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export const SAMPLE_ARTS: SampleArt[] = [
   {
-    id: "duck",
-    tag: "VIRAL CLASSIC",
-    name: { en: "Rubber Duck", vi: "Vịt Vàng Cổ Điển", ja: "イエローダック", zh: "经典小黄鸭", ko: "러버덕" },
-    subtitle: { en: "Draw the duck", vi: "Vẽ chú vịt vàng", ja: "アヒルを描け", zh: "画一只小黄鸭", ko: "오리를 그려라" },
+    id: "derpy_duck",
+    tag: "VIRAL MEME",
+    name: { en: "Derpy Duck", vi: "Vịt Mỏ Lệch", ja: "アホ顔アヒル", zh: "歪嘴呆呆鸭", ko: "멍청 오리" },
+    subtitle: { en: "Draw the duck", vi: "Vẽ chú vịt ngáo", ja: "アヒルを描け", zh: "画一只呆鸭", ko: "오리를 그려라" },
     draw(ctx, s) {
       ctx.save();
       ctx.scale(s / 1000, s / 1000);
-      // Soft ground shadow
-      ctx.fillStyle = "rgba(30,27,46,0.12)";
-      ctx.beginPath();
-      ctx.ellipse(500, 845, 250, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Orange webbed feet
-      ctx.fillStyle = "#F97316";
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      for (const fx of [410, 565]) {
-        ctx.beginPath();
-        ctx.ellipse(fx, 815, 68, 28, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      // Tail feather
-      ctx.beginPath();
-      ctx.moveTo(670, 560);
-      ctx.quadraticCurveTo(835, 455, 795, 610);
-      ctx.quadraticCurveTo(765, 710, 650, 715);
-      ctx.closePath();
-      ctx.fillStyle = "#FACC15";
-      ctx.fill();
-      ctx.stroke();
-      // Plump body
-      const bg = ctx.createRadialGradient(420, 540, 40, 500, 620, 260);
-      bg.addColorStop(0, "#FEF08A");
-      bg.addColorStop(0.55, "#FACC15");
-      bg.addColorStop(1, "#EAB308");
-      ctx.beginPath();
-      ctx.ellipse(515, 645, 240, 175, -0.05, 0, Math.PI * 2);
-      ctx.fillStyle = bg;
-      ctx.fill();
-      ctx.stroke();
-      // Wing
-      ctx.beginPath();
-      ctx.ellipse(545, 655, 130, 80, -0.18, 0, Math.PI * 2);
-      ctx.fillStyle = "#FDE047";
-      ctx.fill();
-      ctx.stroke();
-      // Head
-      radialCircle(ctx, 435, 375, 165, "#FEF9C3", "#FDE047", "#EAB308", "#1E1B2E", 14);
-      // Tuft on top
-      ctx.beginPath();
-      ctx.moveTo(410, 215);
-      ctx.quadraticCurveTo(435, 140, 470, 212);
-      ctx.quadraticCurveTo(495, 155, 515, 224);
-      ctx.fillStyle = "#FDE047";
-      ctx.fill();
-      ctx.stroke();
-      // Orange beak
-      const bkg = ctx.createLinearGradient(220, 380, 360, 440);
-      bkg.addColorStop(0, "#FB923C");
-      bkg.addColorStop(1, "#EA580C");
-      ctx.beginPath();
-      ctx.ellipse(290, 412, 86, 42, -0.08, 0, Math.PI * 2);
-      ctx.fillStyle = bkg;
-      ctx.fill();
-      ctx.stroke();
-      // Blush + Eye
-      ctx.fillStyle = "rgba(251, 113, 133, 0.45)";
-      ctx.beginPath();
-      ctx.ellipse(425, 425, 34, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawCuteEye(ctx, 390, 355, 28);
+      // Crooked feet
+      wobblyEllipse(ctx, 415, 835, 72, 26, "#FB923C", 1, 14, -0.1);
+      wobblyEllipse(ctx, 595, 845, 72, 26, "#FB923C", 2, 14, 0.14);
+      // Lumpy duck body
+      wobblyEllipse(ctx, 520, 650, 240, 178, "#FACC15", 3, 18, -0.06);
+      comicHatch(ctx, 535, 715, 6, 46, 0.7);
+      // Tiny goofy wing
+      wobblyEllipse(ctx, 590, 650, 105, 62, "#FDE047", 4, 15, 0.25);
+      // Wobble head
+      wobblyEllipse(ctx, 430, 365, 162, 155, "#FDE047", 5, 18, 0.05);
+      // Messy 3-hair tuft
+      wobblyLine(ctx, 415, 210, 385, 125, 14, "#181520", 6);
+      wobblyLine(ctx, 445, 205, 455, 115, 14, "#181520", 7);
+      wobblyLine(ctx, 475, 215, 520, 145, 14, "#181520", 8);
+      // Crooked derpy beak sticking sideways!
+      wobblyEllipse(ctx, 275, 425, 108, 44, "#F97316", 9, 16, -0.22);
+      wobblyLine(ctx, 185, 435, 345, 415, 10, "#181520", 10);
+      // One giant eye + one tiny derp eye looking opposite ways!
+      derpyEye(ctx, 365, 335, 48, -14, -10, 11);
+      derpyEye(ctx, 478, 355, 32, 10, 6, 12);
+      // Sweat drop
+      wobblyEllipse(ctx, 560, 290, 18, 32, "#38BDF8", 13, 10, 0.2);
       ctx.restore();
     }
   },
   {
-    id: "cat",
-    tag: "CUTE",
-    name: { en: "Chubby Cat", vi: "Mèo Mập Hoodie", ja: "もち猫", zh: "胖橘猫", ko: "통통 고양이" },
-    subtitle: { en: "Draw the cat", vi: "Vẽ chú mèo mập", ja: "猫を描け", zh: "画一只胖猫", ko: "고양이를 그려라" },
+    id: "derp_doge",
+    tag: "CLASSIC MEME",
+    name: { en: "Smug Doge", vi: "Shiba Nhìn Đểu", ja: "ドヤ顔柴犬", zh: "斜眼柴犬", ko: "능글 시바견" },
+    subtitle: { en: "Draw the Doge", vi: "Vẽ Shiba nhìn đểu", ja: "柴犬を描け", zh: "画一只柴犬", ko: "시바견 그리기" },
     draw(ctx, s) {
       ctx.save();
       ctx.scale(s / 1000, s / 1000);
+      // Pointy ears
+      ctx.fillStyle = "#EAB308";
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 18;
       ctx.lineJoin = "round";
-      ctx.lineWidth = 14;
-      ctx.strokeStyle = "#1E1B2E";
-      // Tail
-      ctx.beginPath();
-      ctx.moveTo(690, 740);
-      ctx.bezierCurveTo(850, 720, 860, 520, 760, 520);
-      ctx.lineWidth = 54;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.stroke();
-      ctx.lineWidth = 32;
-      ctx.strokeStyle = "#FB923C";
-      ctx.stroke();
-      // Ears
-      ctx.lineWidth = 14;
-      ctx.strokeStyle = "#1E1B2E";
-      for (const [ex, dir] of [[335, -1], [665, 1]]) {
+      for (const [x1, x2, x3] of [[240, 290, 410], [760, 710, 590]]) {
         ctx.beginPath();
-        ctx.moveTo(ex - dir * 55, 340);
-        ctx.lineTo(ex + dir * 25, 165);
-        ctx.lineTo(ex + dir * 95, 330);
+        ctx.moveTo(x1, 380);
+        ctx.lineTo(x2, 150);
+        ctx.lineTo(x3, 310);
         ctx.closePath();
-        ctx.fillStyle = "#FB923C";
         ctx.fill();
         ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(ex - dir * 28, 315);
-        ctx.lineTo(ex + dir * 20, 215);
-        ctx.lineTo(ex + dir * 60, 310);
-        ctx.closePath();
-        ctx.fillStyle = "#FDA4AF";
-        ctx.fill();
       }
-      // Plump body/head blob
-      radialCircle(ctx, 500, 565, 275, "#FFEDD5", "#FDBA74", "#EA580C", "#1E1B2E", 14);
-      // Cream belly
-      ctx.beginPath();
-      ctx.ellipse(500, 675, 155, 125, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFF7ED";
-      ctx.fill();
-      // Forehead stripes
-      ctx.fillStyle = "#C2410C";
-      for (const sx of [450, 500, 550]) {
-        ctx.beginPath();
-        ctx.roundRect(sx - 12, 305, 24, 64, 12);
-        ctx.fill();
-      }
-      // Blush & Eyes
-      ctx.fillStyle = "rgba(244, 63, 94, 0.35)";
-      ctx.beginPath();
-      ctx.ellipse(360, 515, 36, 20, 0, 0, Math.PI * 2);
-      ctx.ellipse(640, 515, 36, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawCuteEye(ctx, 405, 460, 28);
-      drawCuteEye(ctx, 595, 460, 28);
-      // Nose & :3 mouth
-      ctx.fillStyle = "#FB7185";
-      ctx.beginPath();
-      ctx.ellipse(500, 490, 18, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(475, 515, 24, 0, Math.PI);
-      ctx.arc(525, 515, 24, 0, Math.PI);
-      ctx.stroke();
-      // Paws
-      for (const px of [385, 615]) {
-        radialCircle(ctx, px, 795, 52, "#FFF7ED", "#FED7AA", "#FB923C", "#1E1B2E", 12);
-      }
+      // Chubby meme Doge face
+      wobblyEllipse(ctx, 500, 555, 285, 255, "#F59E0B", 20, 18);
+      wobblyEllipse(ctx, 500, 635, 215, 160, "#FEF3C7", 21, 0);
+      // Iconic side-eye Doge look!
+      derpyEye(ctx, 385, 485, 42, -18, 2, 22);
+      derpyEye(ctx, 615, 485, 42, -18, 2, 23);
+      // Raised smug eyebrows
+      wobblyLine(ctx, 330, 420, 435, 405, 14, "#181520", 24);
+      wobblyLine(ctx, 565, 415, 670, 435, 14, "#181520", 25);
+      // Big black snoot + smirk
+      wobblyEllipse(ctx, 500, 575, 46, 32, "#181520", 26, 10);
+      wobblyLine(ctx, 430, 655, 585, 635, 14, "#181520", 27);
+      // Cheek blush
+      wobblyEllipse(ctx, 310, 575, 40, 22, "#FDA4AF", 28, 0);
+      wobblyEllipse(ctx, 690, 575, 40, 22, "#FDA4AF", 29, 0);
       ctx.restore();
     }
   },
   {
-    id: "capybara",
-    tag: "TRENDING",
-    name: { en: "Zen Capybara", vi: "Capybara Cam", ja: "カピバラ", zh: "佛系卡皮巴拉", ko: "카피바라" },
-    subtitle: { en: "Draw the capybara", vi: "Vẽ chú Capybara", ja: "カピバラを描け", zh: "画一只卡皮巴拉", ko: "카피바라 그리기" },
+    id: "grumpy_cat",
+    tag: "MOOD",
+    name: { en: "Grumpy Chonk Cat", vi: "Mèo Béo Mặt Quạu", ja: "キレ顔デブ猫", zh: "臭脸胖猫", ko: "화난 뚱냥이" },
+    subtitle: { en: "Draw the grumpy cat", vi: "Vẽ mèo béo mặt quạu", ja: "デブ猫を描け", zh: "画臭脸胖猫", ko: "화난 고양이 그리기" },
     draw(ctx, s) {
       ctx.save();
       ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Body
-      const g = ctx.createRadialGradient(440, 520, 50, 500, 620, 290);
-      g.addColorStop(0, "#D6A87C");
-      g.addColorStop(0.6, "#A67247");
-      g.addColorStop(1, "#784B2A");
-      ctx.beginPath();
-      ctx.roundRect(230, 410, 540, 390, 175);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.stroke();
-      // Ears
-      for (const ex of [355, 645]) {
-        radialCircle(ctx, ex, 340, 44, "#B88459", "#8C5A34", "#6B4223", "#1E1B2E", 12);
-      }
-      // Head
-      ctx.beginPath();
-      ctx.roundRect(275, 315, 450, 310, 130);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.stroke();
-      // Snout
-      ctx.beginPath();
-      ctx.ellipse(500, 515, 135, 86, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#C6956A";
-      ctx.fill();
-      ctx.stroke();
-      // Chill half-closed eyes
-      ctx.lineWidth = 12;
-      ctx.lineCap = "round";
-      for (const ex of [390, 610]) {
+      // Stubby ears
+      ctx.fillStyle = "#D6D3D1";
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 18;
+      for (const [x1, x2, x3] of [[250, 315, 405], [750, 685, 595]]) {
         ctx.beginPath();
-        ctx.moveTo(ex - 28, 440);
-        ctx.lineTo(ex + 28, 440);
+        ctx.moveTo(x1, 360);
+        ctx.lineTo(x2, 185);
+        ctx.lineTo(x3, 325);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
       }
-      // Yuzu orange on head!
-      radialCircle(ctx, 500, 235, 88, "#FEF08A", "#FB923C", "#EA580C", "#1E1B2E", 12);
-      ctx.fillStyle = "#22C55E";
+      // Double-chin chonk body!
+      wobblyEllipse(ctx, 500, 625, 310, 240, "#E7E5E4", 30, 18);
+      wobblyEllipse(ctx, 500, 480, 250, 195, "#F5F5F4", 31, 18);
+      // Forehead M-markings
+      wobblyLine(ctx, 455, 310, 455, 375, 14, "#57534E", 32);
+      wobblyLine(ctx, 500, 300, 500, 385, 14, "#57534E", 33);
+      wobblyLine(ctx, 545, 310, 545, 375, 14, "#57534E", 34);
+      // Angry squinted judging eyes
+      derpyEye(ctx, 390, 470, 40, 0, 6, 35);
+      derpyEye(ctx, 610, 470, 40, 0, 6, 36);
+      // Heavy angry V-eyebrows
+      wobblyLine(ctx, 330, 415, 455, 455, 20, "#181520", 37);
+      wobblyLine(ctx, 670, 415, 545, 455, 20, "#181520", 38);
+      // Upside-down grumpy frown
+      wobblyEllipse(ctx, 500, 525, 24, 16, "#FB7185", 39, 10);
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.ellipse(545, 145, 42, 20, -0.4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(500, 620, 64, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
+      // Angry vein mark on head
+      wobblyLine(ctx, 685, 295, 725, 335, 12, "#EF4444", 40);
+      wobblyLine(ctx, 725, 295, 685, 335, 12, "#EF4444", 41);
       ctx.restore();
     }
   },
   {
-    id: "gpu",
+    id: "smug_frog",
+    tag: "TROLL",
+    name: { en: "Smug Meme Frog", vi: "Ếch Xanh Cà Khịa", ja: "ニヤけカエル", zh: "阴阳怪气蛙", ko: "비웃는 개구리" },
+    subtitle: { en: "Draw the smug frog", vi: "Vẽ ếch cà khịa", ja: "カエルを描け", zh: "画阴阳青蛙", ko: "개구리 그리기" },
+    draw(ctx, s) {
+      ctx.save();
+      ctx.scale(s / 1000, s / 1000);
+      // Giant bulging frog eye mounds
+      wobblyEllipse(ctx, 345, 310, 125, 108, "#4ADE80", 45, 18);
+      wobblyEllipse(ctx, 655, 310, 125, 108, "#4ADE80", 46, 18);
+      // Wide lumpy frog face
+      wobblyEllipse(ctx, 500, 575, 340, 230, "#22C55E", 47, 18);
+      // Heavy half-lidded smug eyes
+      derpyEye(ctx, 345, 325, 66, 16, 4, 48);
+      derpyEye(ctx, 655, 325, 66, 16, 4, 49);
+      wobblyEllipse(ctx, 345, 275, 74, 34, "#4ADE80", 50, 12);
+      wobblyEllipse(ctx, 655, 275, 74, 34, "#4ADE80", 51, 12);
+      // Thick coral meme lips smirking!
+      wobblyEllipse(ctx, 515, 635, 195, 48, "#F87171", 52, 16, -0.08);
+      wobblyLine(ctx, 330, 645, 695, 610, 12, "#181520", 53);
+      ctx.restore();
+    }
+  },
+  {
+    id: "screaming_chicken",
+    tag: "CHAOS",
+    name: { en: "Screaming Chicken", vi: "Gà Cao Su Hét", ja: "絶叫チキン", zh: "尖叫橡胶鸡", ko: "절규 고무닭" },
+    subtitle: { en: "Draw the chicken", vi: "Vẽ gà cao su la hét", ja: "絶叫チキンを描け", zh: "画一只尖叫鸡", ko: "고무닭 그리기" },
+    draw(ctx, s) {
+      ctx.save();
+      ctx.scale(s / 1000, s / 1000);
+      // Red comb flopping wildly
+      wobblyEllipse(ctx, 430, 175, 58, 72, "#EF4444", 60, 15, -0.3);
+      wobblyEllipse(ctx, 515, 155, 52, 68, "#EF4444", 61, 15, 0.1);
+      // Long rubber neck + head
+      wobblyEllipse(ctx, 500, 655, 155, 225, "#FACC15", 62, 18);
+      wobblyEllipse(ctx, 500, 355, 175, 175, "#FDE047", 63, 18);
+      // Giant WIDE-OPEN screaming mouth!
+      wobblyEllipse(ctx, 500, 495, 138, 132, "#991B1B", 64, 18);
+      wobblyEllipse(ctx, 500, 565, 86, 48, "#FB7185", 65, 12);
+      // Red beak rim
+      wobblyLine(ctx, 355, 455, 500, 380, 18, "#F97316", 66);
+      wobblyLine(ctx, 645, 455, 500, 380, 18, "#F97316", 67);
+      // Bug-eyed panic eyes!
+      derpyEye(ctx, 415, 315, 56, -8, -12, 68);
+      derpyEye(ctx, 585, 315, 56, 12, 8, 69);
+      // Scream shock lines
+      wobblyLine(ctx, 180, 420, 265, 455, 14, "#EF4444", 70);
+      wobblyLine(ctx, 820, 420, 735, 455, 14, "#EF4444", 71);
+      wobblyLine(ctx, 170, 535, 260, 525, 14, "#EF4444", 72);
+      wobblyLine(ctx, 830, 535, 740, 525, 14, "#EF4444", 73);
+      ctx.restore();
+    }
+  },
+  {
+    id: "chill_capy",
+    tag: "UNBOTHERED",
+    name: { en: "Cool Capybara", vi: "Capybara Kính Râm", ja: "サングラスカピバラ", zh: "墨镜卡皮巴拉", ko: "선글라스 카피바라" },
+    subtitle: { en: "Draw the capybara", vi: "Vẽ Capybara kính râm", ja: "カピバラを描け", zh: "画墨镜卡皮巴拉", ko: "카피바라 그리기" },
+    draw(ctx, s) {
+      ctx.save();
+      ctx.scale(s / 1000, s / 1000);
+      // Potato-shaped capy body & head
+      wobblyEllipse(ctx, 500, 625, 290, 215, "#A67247", 80, 18);
+      wobblyEllipse(ctx, 345, 345, 46, 46, "#8C5A34", 81, 14);
+      wobblyEllipse(ctx, 655, 345, 46, 46, "#8C5A34", 82, 14);
+      wobblyEllipse(ctx, 500, 470, 245, 185, "#B88459", 83, 18);
+      // Giant Deal-With-It pixel sunglasses!
+      ctx.fillStyle = "#111827";
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 14;
+      ctx.fillRect(285, 405, 185, 82);
+      ctx.fillRect(530, 405, 185, 82);
+      ctx.fillRect(465, 422, 70, 28);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(310, 422, 34, 18);
+      ctx.fillRect(555, 422, 34, 18);
+      // Tangerine on head!
+      wobblyEllipse(ctx, 500, 225, 84, 76, "#FB923C", 84, 15);
+      wobblyEllipse(ctx, 545, 145, 44, 20, "#22C55E", 85, 12, -0.35);
+      // Chill snout
+      wobblyEllipse(ctx, 500, 565, 118, 65, "#C6956A", 86, 14);
+      wobblyLine(ctx, 470, 585, 530, 585, 12, "#181520", 87);
+      ctx.restore();
+    }
+  },
+  {
+    id: "dead_dev",
+    tag: "DEV LIFE",
+    name: { en: "3AM Dead Dev", vi: "Dev Thức Đêm 3h", ja: "深夜3時の開発者", zh: "凌晨3点程序员", ko: "새벽3시 개발자" },
+    subtitle: { en: "Draw the 3AM dev", vi: "Vẽ Dev 3h sáng", ja: "開発者を描け", zh: "画凌晨3点程序员", ko: "새벽 개발자 그리기" },
+    draw(ctx, s) {
+      ctx.save();
+      ctx.scale(s / 1000, s / 1000);
+      // Messy hoodie body
+      wobblyEllipse(ctx, 500, 765, 250, 155, "#334155", 90, 18);
+      // Tired head
+      wobblyEllipse(ctx, 500, 445, 205, 215, "#FDE68A", 91, 18);
+      // Bedhead messy hair spikes
+      for (let i = 0; i < 6; i++) {
+        wobblyLine(ctx, 355 + i * 56, 260, 325 + i * 68, 165 + (i % 2) * 35, 18, "#1E293B", 92 + i);
+      }
+      // Heavy purple eyebags + bloodshot spiral eyes!
+      wobblyEllipse(ctx, 415, 485, 58, 36, "#A855F7", 98, 0);
+      wobblyEllipse(ctx, 585, 485, 58, 36, "#A855F7", 99, 0);
+      derpyEye(ctx, 415, 445, 46, 8, -4, 100);
+      derpyEye(ctx, 585, 445, 46, -12, 8, 101);
+      // Wobbly exhausted mouth
+      wobblyLine(ctx, 435, 565, 565, 575, 14, "#181520", 102);
+      // Giant shaking Coffee Mug!
+      wobblyEllipse(ctx, 735, 705, 95, 105, "#FFFFFF", 103, 16);
+      wobblyLine(ctx, 710, 560, 725, 495, 10, "#94A3B8", 104);
+      wobblyLine(ctx, 760, 560, 775, 485, 10, "#94A3B8", 105);
+      ctx.fillStyle = "#92400E";
+      ctx.font = '800 44px "JetBrains Mono", monospace';
+      ctx.textAlign = "center";
+      ctx.fillText("BUG", 735, 720);
+      ctx.restore();
+    }
+  },
+  {
+    id: "potato_pc",
     tag: "HARDWARE",
-    name: { en: "Super GPU Card", vi: "Card Super GPU", ja: "スーパーGPU", zh: "超级显卡", ko: "슈퍼 GPU" },
-    subtitle: { en: "Draw the GPU", vi: "Vẽ card Super GPU", ja: "GPUを描け", zh: "画一张超级显卡", ko: "GPU 그리기" },
+    name: { en: "Potato PC", vi: "Khoai Tây Bốc Khói", ja: "じゃがいもPC", zh: "冒烟土豆电脑", ko: "감자 PC" },
+    subtitle: { en: "Draw the Potato PC", vi: "Vẽ PC khoai tây", ja: "じゃがいもPCを描け", zh: "画土豆电脑", ko: "감자 PC 그리기" },
     draw(ctx, s) {
       ctx.save();
       ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#111827";
-      ctx.lineWidth = 14;
-      // Shroud body
-      const sg = ctx.createLinearGradient(120, 260, 880, 720);
-      sg.addColorStop(0, "#334155");
-      sg.addColorStop(0.5, "#1E293B");
-      sg.addColorStop(1, "#0F172A");
-      ctx.beginPath();
-      ctx.roundRect(110, 285, 780, 390, 38);
-      ctx.fillStyle = sg;
-      ctx.fill();
-      ctx.stroke();
-      // RGB Neon Top Strip
-      const rgb = ctx.createLinearGradient(150, 315, 850, 315);
-      rgb.addColorStop(0, "#38BDF8");
-      rgb.addColorStop(0.35, "#A855F7");
-      rgb.addColorStop(0.7, "#F43F5E");
-      rgb.addColorStop(1, "#FACC15");
-      ctx.beginPath();
-      ctx.roundRect(150, 310, 700, 26, 13);
-      ctx.fillStyle = rgb;
-      ctx.fill();
-      // 3 Cooling Fans
-      for (const fx of [265, 500, 735]) {
-        radialCircle(ctx, fx, 505, 102, "#1E293B", "#0F172A", "#020617", "#64748B", 10);
-        ctx.fillStyle = "#38BDF8";
-        for (let b = 0; b < 7; b++) {
-          ctx.save();
-          ctx.translate(fx, 505);
-          ctx.rotate((b * Math.PI * 2) / 7);
-          ctx.beginPath();
-          ctx.ellipse(46, 0, 42, 16, 0.35, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        radialCircle(ctx, fx, 505, 28, "#FDE047", "#F59E0B", "#B45309", "#111827", 6);
-      }
-      // Gold PCIe connector
-      ctx.fillStyle = "#FACC15";
-      ctx.beginPath();
-      ctx.roundRect(220, 675, 420, 46, 8);
-      ctx.fill();
-      ctx.stroke();
+      // Smoke clouds rising!
+      wobblyEllipse(ctx, 465, 185, 72, 52, "#CBD5E1", 110, 12);
+      wobblyEllipse(ctx, 565, 145, 88, 62, "#E2E8F0", 111, 12);
+      // Lumpy potato body
+      wobblyEllipse(ctx, 500, 575, 290, 215, "#D97706", 112, 18, -0.08);
+      // Copper wires & alligator clips stuck in potato!
+      wobblyLine(ctx, 215, 485, 315, 525, 16, "#EF4444", 113);
+      wobblyLine(ctx, 785, 465, 685, 525, 16, "#38BDF8", 114);
+      // Crying panic eyes + waterfall tears!
+      wobblyEllipse(ctx, 415, 625, 24, 92, "#38BDF8", 115, 0);
+      wobblyEllipse(ctx, 585, 625, 24, 92, "#38BDF8", 116, 0);
+      derpyEye(ctx, 415, 515, 46, 0, 8, 117);
+      derpyEye(ctx, 585, 515, 46, 0, 8, 118);
+      // Screaming wiggly mouth
+      wobblyEllipse(ctx, 500, 645, 72, 48, "#7F1D1D", 119, 14);
       ctx.restore();
     }
   },
   {
-    id: "rocket",
-    tag: "SPACE",
-    name: { en: "Space Rocket", vi: "Tên Lửa Vũ Trụ", ja: "スペースロケット", zh: "宇宙火箭", ko: "우주 로켓" },
-    subtitle: { en: "Draw the rocket", vi: "Vẽ tên lửa", ja: "ロケットを描け", zh: "画一枚火箭", ko: "로켓 그리기" },
+    id: "boba_bear",
+    tag: "DERP CUTE",
+    name: { en: "Boba Derp Bear", vi: "Gấu Ngáo Trà Sữa", ja: "タピオカ熊", zh: "奶茶呆呆熊", ko: "버블티 곰" },
+    subtitle: { en: "Draw the boba bear", vi: "Vẽ gấu ngáo trà sữa", ja: "タピオカ熊を描け", zh: "画奶茶呆熊", ko: "버블티 곰 그리기" },
     draw(ctx, s) {
       ctx.save();
       ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Exhaust flame
-      ctx.beginPath();
-      ctx.moveTo(420, 730);
-      ctx.quadraticCurveTo(500, 940, 580, 730);
-      ctx.closePath();
-      ctx.fillStyle = "#F97316";
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(455, 730);
-      ctx.quadraticCurveTo(500, 860, 545, 730);
-      ctx.closePath();
-      ctx.fillStyle = "#FDE047";
-      ctx.fill();
-      // Fins
-      ctx.fillStyle = "#EF4444";
-      ctx.beginPath();
-      ctx.moveTo(350, 560);
-      ctx.lineTo(220, 735);
-      ctx.lineTo(360, 710);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(650, 560);
-      ctx.lineTo(780, 735);
-      ctx.lineTo(640, 710);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Rocket hull
-      const hg = ctx.createLinearGradient(340, 200, 660, 720);
-      hg.addColorStop(0, "#FFFFFF");
-      hg.addColorStop(0.65, "#E2E8F0");
-      hg.addColorStop(1, "#94A3B8");
-      ctx.beginPath();
-      ctx.moveTo(500, 120);
-      ctx.quadraticCurveTo(685, 310, 645, 730);
-      ctx.lineTo(355, 730);
-      ctx.quadraticCurveTo(315, 310, 500, 120);
-      ctx.closePath();
-      ctx.fillStyle = hg;
-      ctx.fill();
-      ctx.stroke();
-      // Red nose cone
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = "#EF4444";
-      ctx.fillRect(300, 110, 400, 175);
-      ctx.restore();
-      ctx.stroke();
-      // Porthole window
-      radialCircle(ctx, 500, 440, 92, "#94A3B8", "#475569", "#1E293B", "#1E1B2E", 12);
-      radialCircle(ctx, 500, 440, 64, "#BAE6FD", "#38BDF8", "#0284C7", "#1E1B2E", 10);
+      // Round bear ears
+      wobblyEllipse(ctx, 315, 265, 84, 84, "#92400E", 120, 18);
+      wobblyEllipse(ctx, 685, 265, 84, 84, "#92400E", 121, 18);
+      // Squishy bear head
+      wobblyEllipse(ctx, 500, 515, 285, 265, "#B45309", 122, 18);
+      wobblyEllipse(ctx, 500, 585, 138, 102, "#FEF3C7", 123, 14);
+      // Crossed derpy eyes staring at straw!
+      derpyEye(ctx, 390, 465, 44, 16, 8, 124);
+      derpyEye(ctx, 610, 465, 44, -16, 8, 125);
+      // Big boba cup + straw in mouth!
+      wobblyEllipse(ctx, 500, 775, 115, 115, "#FDE68A", 126, 16);
+      wobblyLine(ctx, 500, 745, 500, 565, 24, "#F43F5E", 127);
+      // Chubby pink cheeks
+      wobblyEllipse(ctx, 315, 565, 46, 28, "#FB7185", 128, 0);
+      wobblyEllipse(ctx, 685, 565, 46, 28, "#FB7185", 129, 0);
       ctx.restore();
     }
   },
   {
-    id: "robot",
-    tag: "AI AGENT",
-    name: { en: "Mini AI Bot", vi: "Robot AI Mini", ja: "ミニAIロボ", zh: "迷你AI机器人", ko: "미니 AI 봇" },
-    subtitle: { en: "Draw the AI bot", vi: "Vẽ chú Robot AI", ja: "AIロボを描け", zh: "画一个AI机器人", ko: "AI 봇 그리기" },
+    id: "goofy_shark",
+    tag: "GOOFY",
+    name: { en: "Goofy Shark", vi: "Cá Mập Răng Sún", ja: "おバカサメ", zh: "缺牙憨憨鲨", ko: "바보 상어" },
+    subtitle: { en: "Draw the goofy shark", vi: "Vẽ cá mập răng sún", ja: "サメを描け", zh: "画缺牙鲨鱼", ko: "상어 그리기" },
     draw(ctx, s) {
       ctx.save();
       ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Antenna
-      ctx.beginPath();
-      ctx.moveTo(500, 260);
-      ctx.lineTo(500, 165);
-      ctx.stroke();
-      radialCircle(ctx, 500, 145, 38, "#FDE047", "#FACC15", "#CA8A04", "#1E1B2E", 12);
-      // Body
-      ctx.beginPath();
-      ctx.roundRect(320, 600, 360, 230, 64);
+      // Dorsal fin
       ctx.fillStyle = "#38BDF8";
-      ctx.fill();
-      ctx.stroke();
-      // Chest core
-      radialCircle(ctx, 500, 715, 52, "#FEF08A", "#FACC15", "#EA580C", "#1E1B2E", 10);
-      // Head
-      const hg = ctx.createLinearGradient(230, 250, 770, 610);
-      hg.addColorStop(0, "#F8FAFC");
-      hg.addColorStop(0.6, "#CBD5E1");
-      hg.addColorStop(1, "#94A3B8");
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 18;
       ctx.beginPath();
-      ctx.roundRect(235, 255, 530, 360, 96);
-      ctx.fillStyle = hg;
-      ctx.fill();
-      ctx.stroke();
-      // Visor screen
-      ctx.beginPath();
-      ctx.roundRect(290, 320, 420, 220, 56);
-      ctx.fillStyle = "#0F172A";
-      ctx.fill();
-      ctx.stroke();
-      // Glowing cyan eyes
-      ctx.fillStyle = "#38BDF8";
-      ctx.beginPath();
-      ctx.roundRect(365, 385, 76, 90, 34);
-      ctx.roundRect(559, 385, 76, 90, 34);
-      ctx.fill();
-      ctx.restore();
-    }
-  },
-  {
-    id: "ramen",
-    tag: "FOOD",
-    name: { en: "Hot Ramen Bowl", vi: "Tô Mì Ramen", ja: "熱々ラーメン", zh: "热腾腾拉面", ko: "뜨끈한 라멘" },
-    subtitle: { en: "Draw the ramen", vi: "Vẽ tô mì Ramen", ja: "ラーメンを描け", zh: "画一碗拉面", ko: "라멘 그리기" },
-    draw(ctx, s) {
-      ctx.save();
-      ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Chopsticks
-      ctx.strokeStyle = "#92400E";
-      ctx.lineWidth = 22;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(640, 210);
-      ctx.lineTo(860, 140);
-      ctx.moveTo(655, 255);
-      ctx.lineTo(875, 210);
-      ctx.stroke();
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Bowl
-      ctx.beginPath();
-      ctx.arc(500, 480, 330, 0, Math.PI);
+      ctx.moveTo(420, 290);
+      ctx.quadraticCurveTo(510, 100, 620, 310);
       ctx.closePath();
-      ctx.fillStyle = "#EF4444";
       ctx.fill();
       ctx.stroke();
-      // Broth surface
-      ctx.beginPath();
-      ctx.ellipse(500, 480, 330, 115, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#F59E0B";
-      ctx.fill();
-      ctx.stroke();
-      // Noodles waves
-      ctx.strokeStyle = "#FEF08A";
-      ctx.lineWidth = 20;
-      for (let y = 445; y <= 525; y += 34) {
-        ctx.beginPath();
-        ctx.moveTo(250, y);
-        ctx.bezierCurveTo(360, y - 24, 460, y + 24, 580, y - 14);
-        ctx.stroke();
-      }
-      // Egg + Narutomaki
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 12;
-      ctx.beginPath();
-      ctx.ellipse(360, 460, 75, 55, -0.2, 0, Math.PI * 2);
+      // Plump shark head/body
+      wobblyEllipse(ctx, 500, 555, 305, 265, "#38BDF8", 130, 18);
+      // Giant goofy toothy grin with missing gap teeth!
+      wobblyEllipse(ctx, 500, 635, 225, 120, "#991B1B", 131, 16);
       ctx.fillStyle = "#FFFFFF";
-      ctx.fill();
-      ctx.stroke();
-      radialCircle(ctx, 360, 460, 32, "#FDE047", "#F97316", "#EA580C", "#1E1B2E", 8);
-      radialCircle(ctx, 645, 455, 62, "#FFFFFF", "#FFF1F2", "#FECDD3", "#1E1B2E", 10);
-      ctx.strokeStyle = "#F43F5E";
+      ctx.strokeStyle = "#181520";
       ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(645, 455, 26, 0, Math.PI * 3.2);
-      ctx.stroke();
-      ctx.restore();
-    }
-  },
-  {
-    id: "boba",
-    tag: "DRINK",
-    name: { en: "Boba Milk Tea", vi: "Trà Sữa Trân Châu", ja: "タピオカミルクティー", zh: "珍珠奶茶", ko: "버블티" },
-    subtitle: { en: "Draw the boba tea", vi: "Vẽ ly trà sữa", ja: "タピオカを描け", zh: "画一杯奶茶", ko: "버블티 그리기" },
-    draw(ctx, s) {
-      ctx.save();
-      ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Giant straw
-      ctx.fillStyle = "#F43F5E";
-      ctx.beginPath();
-      ctx.roundRect(465, 110, 70, 260, 14);
-      ctx.fill();
-      ctx.stroke();
-      // Cup body
-      ctx.beginPath();
-      ctx.moveTo(275, 340);
-      ctx.lineTo(725, 340);
-      ctx.lineTo(655, 835);
-      ctx.quadraticCurveTo(500, 875, 345, 835);
-      ctx.closePath();
-      ctx.fillStyle = "#FDE68A";
-      ctx.fill();
-      ctx.stroke();
-      // Dome lid
-      ctx.beginPath();
-      ctx.arc(500, 340, 225, Math.PI, 0);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.fill();
-      ctx.stroke();
-      // Pearls
-      ctx.fillStyle = "#292524";
-      for (const [bx, by] of [[395, 785], [465, 800], [535, 795], [600, 780], [430, 725], [510, 735], [575, 720]]) {
+      for (const tx of [345, 415, 545, 620]) {
         ctx.beginPath();
-        ctx.arc(bx, by, 28, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Kawaii face
-      drawCuteEye(ctx, 420, 520, 24);
-      drawCuteEye(ctx, 580, 520, 24);
-      ctx.beginPath();
-      ctx.arc(500, 545, 28, 0.1 * Math.PI, 0.9 * Math.PI);
-      ctx.stroke();
-      ctx.restore();
-    }
-  },
-  {
-    id: "diamond",
-    tag: "SHINY",
-    name: { en: "Prism Diamond", vi: "Kim Cương Pha Lê", ja: "ダイヤモンド", zh: "璀璨钻石", ko: "다이아몬드" },
-    subtitle: { en: "Draw the diamond", vi: "Vẽ viên kim cương", ja: "ダイヤを描け", zh: "画一颗钻石", ko: "다이아몬드 그리기" },
-    draw(ctx, s) {
-      ctx.save();
-      ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      ctx.lineJoin = "round";
-      // Main gem polygon
-      ctx.beginPath();
-      ctx.moveTo(270, 240);
-      ctx.lineTo(730, 240);
-      ctx.lineTo(860, 420);
-      ctx.lineTo(500, 835);
-      ctx.lineTo(140, 420);
-      ctx.closePath();
-      const g = ctx.createLinearGradient(180, 240, 820, 820);
-      g.addColorStop(0, "#E0F2FE");
-      g.addColorStop(0.45, "#38BDF8");
-      g.addColorStop(1, "#0284C7");
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.stroke();
-      // Facets
-      ctx.fillStyle = "rgba(255,255,255,0.45)";
-      ctx.beginPath();
-      ctx.moveTo(270, 240);
-      ctx.lineTo(730, 240);
-      ctx.lineTo(640, 420);
-      ctx.lineTo(360, 420);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(140, 420);
-      ctx.lineTo(860, 420);
-      ctx.moveTo(360, 420);
-      ctx.lineTo(500, 835);
-      ctx.lineTo(640, 420);
-      ctx.stroke();
-      ctx.restore();
-    }
-  },
-  {
-    id: "corgi",
-    tag: "PET",
-    name: { en: "Happy Corgi", vi: "Chú Corgi Vui Vẻ", ja: "コーギー", zh: "开心柯基", ko: "해피 웰시코기" },
-    subtitle: { en: "Draw the corgi", vi: "Vẽ chú Corgi", ja: "コーギーを描け", zh: "画一只柯基", ko: "코기 그리기" },
-    draw(ctx, s) {
-      ctx.save();
-      ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Big pointy corgi ears
-      for (const [ex, dir] of [[315, -1], [685, 1]]) {
-        ctx.beginPath();
-        ctx.ellipse(ex + dir * 25, 290, 82, 150, dir * 0.28, 0, Math.PI * 2);
-        ctx.fillStyle = "#F59E0B";
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(ex + dir * 25, 305, 42, 95, dir * 0.28, 0, Math.PI * 2);
-        ctx.fillStyle = "#FECDD3";
-        ctx.fill();
-      }
-      // Head
-      radialCircle(ctx, 500, 540, 260, "#FEF3C7", "#F59E0B", "#D97706", "#1E1B2E", 14);
-      // White muzzle mask
-      ctx.beginPath();
-      ctx.moveTo(500, 390);
-      ctx.quadraticCurveTo(560, 520, 725, 575);
-      ctx.quadraticCurveTo(645, 795, 500, 800);
-      ctx.quadraticCurveTo(355, 795, 275, 575);
-      ctx.quadraticCurveTo(440, 520, 500, 390);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fill();
-      drawCuteEye(ctx, 395, 495, 28);
-      drawCuteEye(ctx, 605, 495, 28);
-      // Black nose & pink tongue
-      ctx.fillStyle = "#1E1B2E";
-      ctx.beginPath();
-      ctx.ellipse(500, 560, 34, 24, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FB7185";
-      ctx.beginPath();
-      ctx.roundRect(468, 610, 64, 78, 32);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-  },
-  {
-    id: "frog",
-    tag: "MEME",
-    name: { en: "Chill Frog", vi: "Ếch Xanh Chill", ja: "のんびりカエル", zh: "悠闲青蛙", ko: "칠 프로그" },
-    subtitle: { en: "Draw the frog", vi: "Vẽ chú ếch xanh", ja: "カエルを描け", zh: "画一只青蛙", ko: "개구리 그리기" },
-    draw(ctx, s) {
-      ctx.save();
-      ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Eye bumps
-      for (const ex of [355, 645]) {
-        radialCircle(ctx, ex, 340, 96, "#BBF7D0", "#4ADE80", "#16A34A", "#1E1B2E", 14);
-      }
-      // Wide frog head/body
-      const g = ctx.createRadialGradient(450, 480, 50, 500, 580, 310);
-      g.addColorStop(0, "#86EFAC");
-      g.addColorStop(0.6, "#22C55E");
-      g.addColorStop(1, "#15803D");
-      ctx.beginPath();
-      ctx.ellipse(500, 575, 310, 230, 0, 0, Math.PI * 2);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.stroke();
-      // Cream chin
-      ctx.beginPath();
-      ctx.ellipse(500, 675, 200, 105, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#FEF9C3";
-      ctx.fill();
-      // Big eyes
-      for (const ex of [355, 645]) {
-        radialCircle(ctx, ex, 340, 60, "#FFFFFF", "#FFFFFF", "#E2E8F0", "#1E1B2E", 10);
-        drawCuteEye(ctx, ex, 340, 30);
-      }
-      // Rosy cheeks + wide smile
-      ctx.fillStyle = "rgba(251, 113, 133, 0.5)";
-      ctx.beginPath();
-      ctx.ellipse(295, 550, 42, 24, 0, 0, Math.PI * 2);
-      ctx.ellipse(705, 550, 42, 24, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(500, 520, 120, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-      ctx.restore();
-    }
-  },
-  {
-    id: "astro",
-    tag: "SCI-FI",
-    name: { en: "Astro Cat", vi: "Mèo Phi Hành Gia", ja: "宇宙猫", zh: "宇航员小猫", ko: "우주 고양이" },
-    subtitle: { en: "Draw Astro Cat", vi: "Vẽ Mèo Phi Hành Gia", ja: "宇宙猫を描け", zh: "画宇航员小猫", ko: "우주 고양이 그리기" },
-    draw(ctx, s) {
-      ctx.save();
-      ctx.scale(s / 1000, s / 1000);
-      ctx.strokeStyle = "#1E1B2E";
-      ctx.lineWidth = 14;
-      // Spacesuit body
-      ctx.beginPath();
-      ctx.roundRect(305, 595, 390, 245, 90);
-      ctx.fillStyle = "#F8FAFC";
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#38BDF8";
-      ctx.beginPath();
-      ctx.roundRect(410, 675, 180, 90, 24);
-      ctx.fill();
-      ctx.stroke();
-      // Helmet outer glass
-      radialCircle(ctx, 500, 430, 265, "#E0F2FE", "#BAE6FD", "#7DD3FC", "#1E1B2E", 16);
-      // Cat inside helmet
-      for (const [ex, dir] of [[390, -1], [610, 1]]) {
-        ctx.beginPath();
-        ctx.moveTo(ex - dir * 35, 360);
-        ctx.lineTo(ex + dir * 15, 250);
-        ctx.lineTo(ex + dir * 65, 355);
+        ctx.moveTo(tx - 24, 535);
+        ctx.lineTo(tx, 595);
+        ctx.lineTo(tx + 24, 535);
         ctx.closePath();
-        ctx.fillStyle = "#FFFFFF";
         ctx.fill();
         ctx.stroke();
       }
-      radialCircle(ctx, 500, 460, 155, "#FFFFFF", "#F8FAFC", "#E2E8F0", "#1E1B2E", 12);
-      drawCuteEye(ctx, 435, 445, 24);
-      drawCuteEye(ctx, 565, 445, 24);
-      ctx.fillStyle = "#FB7185";
+      // Goofy wide-set eyes
+      derpyEye(ctx, 325, 445, 52, 12, -10, 132);
+      derpyEye(ctx, 675, 445, 44, -10, 12, 133);
+      ctx.restore();
+    }
+  },
+  {
+    id: "overheat_brain",
+    tag: "OVERCLOCK",
+    name: { en: "Overheating Brain", vi: "Não Quá Tải", ja: "オーバーヒート脳", zh: "过载冒烟大脑", ko: "과열된 뇌" },
+    subtitle: { en: "Draw the brain", vi: "Vẽ bộ não bốc khói", ja: "脳を描け", zh: "画过载大脑", ko: "과열 뇌 그리기" },
+    draw(ctx, s) {
+      ctx.save();
+      ctx.scale(s / 1000, s / 1000);
+      // Fire flames shooting out top!
+      wobblyEllipse(ctx, 430, 215, 64, 98, "#EF4444", 140, 14, -0.2);
+      wobblyEllipse(ctx, 565, 205, 68, 108, "#F97316", 141, 14, 0.2);
+      wobblyEllipse(ctx, 500, 235, 54, 82, "#FDE047", 142, 12);
+      // Squiggly pink brain lobes
+      wobblyEllipse(ctx, 395, 535, 185, 215, "#F472B6", 143, 18);
+      wobblyEllipse(ctx, 605, 535, 185, 215, "#F472B6", 144, 18);
+      // Brain squiggles
+      wobblyLine(ctx, 325, 445, 425, 435, 12, "#BE185D", 145);
+      wobblyLine(ctx, 575, 445, 675, 455, 12, "#BE185D", 146);
+      // Dizzy eyes!
+      derpyEye(ctx, 415, 555, 52, -14, 14, 147);
+      derpyEye(ctx, 585, 555, 52, 14, -14, 148);
+      // Melting wavy mouth
+      wobblyLine(ctx, 415, 675, 585, 665, 16, "#181520", 149);
+      ctx.restore();
+    }
+  },
+  {
+    id: "gpu_gremlin",
+    tag: "BOSS MEME",
+    name: { en: "Flaming GPU Gremlin", vi: "Quái Vật GPU Cháy", ja: "爆炎GPUモンスター", zh: "暴走火焰显卡", ko: "불타는 GPU 괴물" },
+    subtitle: { en: "Draw the GPU boss", vi: "Vẽ quái vật GPU", ja: "GPUモンスターを描け", zh: "画暴走显卡", ko: "GPU 괴물 그리기" },
+    draw(ctx, s) {
+      ctx.save();
+      ctx.scale(s / 1000, s / 1000);
+      // Blazing fire aura behind GPU
+      wobblyEllipse(ctx, 500, 445, 385, 290, "#F97316", 150, 16);
+      wobblyEllipse(ctx, 500, 475, 340, 240, "#FACC15", 151, 14);
+      // Chunky GPU body
+      ctx.fillStyle = "#1E293B";
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 18;
       ctx.beginPath();
-      ctx.ellipse(500, 478, 16, 11, 0, 0, Math.PI * 2);
+      ctx.roundRect(145, 335, 710, 355, 36);
       ctx.fill();
-      // Glass reflection arc
-      ctx.strokeStyle = "rgba(255,255,255,0.75)";
-      ctx.lineWidth = 22;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(500, 430, 225, -2.5, -1.7);
       ctx.stroke();
+      // 2 Crazy fan eyes!
+      derpyEye(ctx, 345, 485, 86, 22, -10, 152);
+      derpyEye(ctx, 655, 485, 86, -22, 10, 153);
+      // Angry furrowed brows
+      wobblyLine(ctx, 250, 385, 445, 435, 22, "#EF4444", 154);
+      wobblyLine(ctx, 750, 385, 555, 435, 22, "#EF4444", 155);
+      // Roaring fang mouth!
+      wobblyEllipse(ctx, 500, 625, 145, 52, "#991B1B", 156, 14);
+      wobblyLine(ctx, 415, 605, 585, 605, 16, "#FFFFFF", 157);
+      // Gold PCIe teeth at bottom
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(265, 690, 380, 42);
+      ctx.strokeRect(265, 690, 380, 42);
       ctx.restore();
     }
   }

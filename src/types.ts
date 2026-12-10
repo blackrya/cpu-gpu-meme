@@ -10,6 +10,12 @@ export type SuperGpuEffect =
   | "supernova"
   | "holo";
 
+export type RaceMode = "sequential" | "parallel" | "staggered" | "climax_only";
+
+export type DrawingTool = "pen" | "gantry" | "brush" | "laser_cnc" | "mspaint";
+
+export type DrawingPattern = "strokes" | "scanline" | "spiral" | "tiles" | "stipple";
+
 export type LayoutMode =
   | "classic_2x2"
   | "strip_1x4"
@@ -33,6 +39,11 @@ export interface PixelParticle {
   seed: number;
 }
 
+export interface StrokePoint {
+  x: number; // normalized 0..1
+  y: number;
+}
+
 export interface ProcessedTiers {
   size: number;
   cpuSketch: HTMLCanvasElement;
@@ -40,6 +51,8 @@ export interface ProcessedTiers {
   gpuClay: HTMLCanvasElement;
   superGpuColor: HTMLCanvasElement;
   particles: PixelParticle[];
+  /** Ordered real contour points traced for Hand-Drawn Strokes reveal! */
+  contourPoints: StrokePoint[];
 }
 
 export interface StudioConfig {
@@ -48,7 +61,11 @@ export interface StudioConfig {
   title: string;
   subtitle: string;
   tierLabels: [string, string, string, string];
+  tierIcons: [string, string, string, string];
   effect: SuperGpuEffect;
+  raceMode: RaceMode;
+  drawingTool: DrawingTool;
+  drawingPattern: DrawingPattern;
   layout: LayoutMode;
   stageTheme: StageTheme;
   pacing: PacingPreset;
@@ -63,7 +80,6 @@ export interface StudioConfig {
 
 export interface TimelinePhase {
   totalDuration: number;
-  // Start & end times (seconds) for each of the 4 tiers
   t0Start: number;
   t0End: number;
   t1Start: number;

@@ -1,18 +1,62 @@
-import type { LangCode, LayoutMode, PacingPreset, StageTheme, SuperGpuEffect } from "../types";
+import type { DrawingPattern, DrawingTool, LangCode, LayoutMode, PacingPreset, RaceMode, StageTheme, SuperGpuEffect } from "../types";
 
-export const LANG_LIST: { code: LangCode; label: string; short: string }[] = [
-  { code: "en", label: "English", short: "EN" },
-  { code: "vi", label: "Tiếng Việt", short: "VI" },
-  { code: "ja", label: "日本語", short: "JA" },
-  { code: "zh", label: "中文", short: "ZH" },
-  { code: "ko", label: "한국어", short: "KO" }
+export const LANG_LIST: { code: LangCode; flag: string; label: string; short: string }[] = [
+  { code: "en", flag: "🇺🇸", label: "English", short: "EN" },
+  { code: "vi", flag: "🇻🇳", label: "Tiếng Việt", short: "VI" },
+  { code: "ja", flag: "🇯🇵", label: "日本語", short: "JA" },
+  { code: "zh", flag: "🇨🇳", label: "中文", short: "ZH" },
+  { code: "ko", flag: "🇰🇷", label: "한국어", short: "KO" }
 ];
 
-export const LABEL_PRESETS: { id: string; name: string; labels: [string, string, string, string] }[] = [
-  { id: "classic", name: "Classic Hardware", labels: ["CPU", "High-End CPU", "GPU", "Super GPU"] },
-  { id: "rtx", name: "RTX Meme", labels: ["Potato PC", "i9-14900K", "RTX 4090", "RTX 5090 Ti"] },
-  { id: "ai", name: "AI Cluster", labels: ["1 Core", "64 Cores", "H100 GPU", "GB200 Cluster"] },
-  { id: "dev", name: "Dev Humor", labels: ["Intern", "Senior Dev", "10x Eng", "AI Agent"] }
+export const LABEL_PRESETS: {
+  id: string;
+  name: string;
+  title: string;
+  labels: [string, string, string, string];
+  icons: [string, string, string, string];
+}[] = [
+  {
+    id: "classic",
+    name: "Classic Hardware",
+    title: "CPU vs GPU",
+    labels: ["CPU", "High-End CPU", "GPU", "Super GPU"],
+    icons: ["", "", "", ""]
+  },
+  {
+    id: "ai_model_wars",
+    name: "AI Model Wars",
+    title: "AI vs AI",
+    labels: ["ChatGPT", "Gemini", "Grok", "Claude"],
+    icons: ["svg:openai", "svg:gemini", "svg:grok", "svg:claude"]
+  },
+  {
+    id: "oss_ai",
+    name: "Open-Source AI",
+    title: "OSS vs AI",
+    labels: ["Ollama", "Llama", "Qwen", "DeepSeek"],
+    icons: ["svg:ollama", "svg:llama", "svg:qwen", "svg:deepseek"]
+  },
+  {
+    id: "ai_coding_wars",
+    name: "AI Coding Wars",
+    title: "IDE vs AI",
+    labels: ["Copilot", "Windsurf", "Cursor", "Claude"],
+    icons: ["svg:copilot", "svg:windsurf", "svg:cursor", "svg:claude"]
+  },
+  {
+    id: "chip_wars",
+    name: "Chip Wars",
+    title: "CPU vs GPU",
+    labels: ["Intel", "AMD", "Apple", "NVIDIA"],
+    icons: ["svg:intel", "svg:amd", "svg:apple", "svg:nvidia"]
+  },
+  {
+    id: "human_vs_ai",
+    name: "Human vs AI",
+    title: "HUMAN vs AI",
+    labels: ["Me", "Artist", "ChatGPT", "Claude"],
+    icons: ["🖍️", "🎨", "svg:openai", "svg:claude"]
+  }
 ];
 
 export interface UiStrings {
@@ -37,6 +81,9 @@ export interface UiStrings {
   btnCopyPrompt: string;
   promptCopied: string;
   fxHeading: string;
+  raceModeHeading: string;
+  toolHeading: string;
+  patternHeading: string;
   btnRandomFx: string;
   slowMoLbl: string;
   sfxLbl: string;
@@ -59,6 +106,9 @@ export interface UiStrings {
   btnRestart: string;
   btnClimax: string;
   effects: Record<SuperGpuEffect, { name: string; desc: string }>;
+  raceModes: Record<RaceMode, string>;
+  drawingTools: Record<DrawingTool, string>;
+  drawingPatterns: Record<DrawingPattern, string>;
   layouts: Record<LayoutMode, string>;
   themes: Record<StageTheme, string>;
   pacings: Record<PacingPreset, string>;
@@ -70,8 +120,8 @@ export const STRINGS: Record<LangCode, UiStrings> = {
   en: {
     brandSub: "Hardware Race Video Studio",
     tabImage: "Image",
-    tabEffects: "Super GPU FX",
-    tabLayout: "Layout & Text",
+    tabEffects: "Super GPU",
+    tabLayout: "Layout",
     tabExport: "Export",
     dropTitle: "Drop image here or Cmd/Ctrl+V",
     dropSub: "PNG, JPG, WebP, SVG · 100% local in browser",
@@ -89,6 +139,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     btnCopyPrompt: "Copy Prompt",
     promptCopied: "Prompt copied! Paste into your AI generator, then Cmd+V the image back here.",
     fxHeading: "Super GPU Climax Move",
+    raceModeHeading: "Race Mode",
+    toolHeading: "Drawing Tool",
+    patternHeading: "Drawing Pattern",
     btnRandomFx: "Randomize",
     slowMoLbl: "Slow-Mo Replay Climax",
     sfxLbl: "Procedural Foley SFX",
@@ -120,6 +173,26 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       supernova: { name: "Supernova Cannon", desc: "4 corner cannons fire pixel confetti into center flash" },
       holo: { name: "Holo 3D Printer", desc: "Cyan hologram wireframe scans & solidifies bottom-up" }
     },
+    raceModes: {
+      sequential: "Sequential (Classic)",
+      parallel: "Parallel Race",
+      staggered: "Staggered Cascade",
+      climax_only: "Super GPU Only"
+    },
+    drawingTools: {
+      pen: "Hand Sketch Pen",
+      gantry: "X-Y Plotter Arm",
+      brush: "Ink Paintbrush",
+      laser_cnc: "CNC Laser Beam",
+      mspaint: "MS Paint 98 Cursor"
+    },
+    drawingPatterns: {
+      strokes: "Hand-Drawn Strokes",
+      scanline: "X-Y Scanline",
+      spiral: "Center Spiral",
+      tiles: "Multi-Core Tiles",
+      stipple: "Stipple Dots"
+    },
     layouts: {
       classic_2x2: "Classic 2×2 (9:16)",
       strip_1x4: "Widescreen 1×4 (16:9)",
@@ -143,10 +216,10 @@ export const STRINGS: Record<LangCode, UiStrings> = {
   },
   vi: {
     brandSub: "Studio Video Đua Phần Cứng",
-    tabImage: "Ảnh đầu vào",
-    tabEffects: "Chiêu Super GPU",
-    tabLayout: "Bố cục & Chữ",
-    tabExport: "Xuất Video",
+    tabImage: "Ảnh",
+    tabEffects: "Super GPU",
+    tabLayout: "Bố cục",
+    tabExport: "Xuất",
     dropTitle: "Kéo thả ảnh vào đây hoặc dán Cmd/Ctrl+V",
     dropSub: "PNG, JPG, WebP, SVG · Xử lý 100% trên trình duyệt",
     btnUpload: "Chọn file ảnh",
@@ -160,15 +233,18 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     btnUseSample: "Dùng ảnh này",
     promptHeading: "Tạo Prompt cho AI Agent",
     promptSubjectPh: "vd: chú mèo phi hành gia cầm ly cà phê...",
-    btnCopyPrompt: "Copy Prompt",
+    btnCopyPrompt: "Sao chép Prompt",
     promptCopied: "Đã copy Prompt! Dán qua AI sinh ảnh rồi Cmd+V ảnh thẳng lại đây nhé.",
     fxHeading: "Chiêu thức Super GPU Climax",
+    raceModeHeading: "Chế độ chạy đua",
+    toolHeading: "Công cụ vẽ",
+    patternHeading: "Cách vẽ hình",
     btnRandomFx: "Chọn ngẫu nhiên",
     slowMoLbl: "Chiếu chậm ● Replay cận cảnh",
     sfxLbl: "Âm thanh Foley tự động",
     layoutHeading: "Bố cục Video",
     themeHeading: "Phong cách Nền",
-    pacingHeading: "Tốc độ nhịp điệu",
+    pacingHeading: "Nhịp độ video",
     textHeading: "Tiêu đề & Nhãn 4 Cấp",
     titleLbl: "Tiêu đề trên",
     subtitleLbl: "Dòng phụ",
@@ -193,6 +269,26 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       cuda_wave: { name: "CUDA Core Tile Wave", desc: "256 ô gạch 3D lật liên hoàn theo làn sóng chéo" },
       supernova: { name: "Supernova Cannon", desc: "4 khẩu pháo góc bắn confetti tụ tâm lóe sáng" },
       holo: { name: "Holo 3D Printer", desc: "Khung hologram dựng nổi rồi đổ màu từ dưới lên" }
+    },
+    raceModes: {
+      sequential: "Tuần tự (Chuẩn gốc)",
+      parallel: "Đua Song Song",
+      staggered: "Đuổi Bắt Vượt Mặt",
+      climax_only: "Chỉ Chiêu Cuối"
+    },
+    drawingTools: {
+      pen: "Bút vẽ tay",
+      gantry: "Tay máy Plotter",
+      brush: "Cọ sơn vẩy mực",
+      laser_cnc: "Tia Laser CNC",
+      mspaint: "Bút MS Paint 98"
+    },
+    drawingPatterns: {
+      strokes: "Nét tay từng đường",
+      scanline: "Quét dòng X-Y",
+      spiral: "Xoắn ốc từ tâm",
+      tiles: "Ô lưới đa nhân",
+      stipple: "Chấm điểm thủ công"
     },
     layouts: {
       classic_2x2: "Chuẩn 2×2 Dọc (9:16)",
@@ -237,6 +333,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     btnCopyPrompt: "プロンプトをコピー",
     promptCopied: "コピーしました！AIで画像を生成して Cmd+V で貼り付けてください。",
     fxHeading: "Super GPU クライマックス演出",
+    raceModeHeading: "レースモード",
+    toolHeading: "描画ツール",
+    patternHeading: "描画パターン",
     btnRandomFx: "ランダム",
     slowMoLbl: "スローモーション ● Replay",
     sfxLbl: "効果音 (Foley SFX)",
@@ -267,6 +366,26 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       cuda_wave: { name: "CUDA Core Tile Wave", desc: "256枚の3Dタイルが斜めウェーブで一斉反転" },
       supernova: { name: "Supernova Cannon", desc: "四隅のキャノンが中央へカラー爆発" },
       holo: { name: "Holo 3D Printer", desc: "ホログラム枠が下からスキャンして実体化" }
+    },
+    raceModes: {
+      sequential: "順番 (定番)",
+      parallel: "同時レース",
+      staggered: "追い抜きリレー",
+      climax_only: "Super GPUのみ"
+    },
+    drawingTools: {
+      pen: "手描きペン",
+      gantry: "プロッターアーム",
+      brush: "インク筆",
+      laser_cnc: "CNCレーザー",
+      mspaint: "MSペイント98"
+    },
+    drawingPatterns: {
+      strokes: "手描きストローク",
+      scanline: "X-Yスキャン",
+      spiral: "渦巻き描画",
+      tiles: "並列タイル",
+      stipple: "点描ドット"
     },
     layouts: {
       classic_2x2: "定番 2×2 縦 (9:16)",
@@ -311,6 +430,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     btnCopyPrompt: "复制提示词",
     promptCopied: "已复制！粘贴给 AI 生成图片后，直接 Cmd+V 粘贴回这里即可。",
     fxHeading: "Super GPU 终极特效",
+    raceModeHeading: "竞速模式",
+    toolHeading: "绘制工具",
+    patternHeading: "绘制方式",
     btnRandomFx: "随机特效",
     slowMoLbl: "慢动作 ● Replay 特写",
     sfxLbl: "合成音效 (Foley SFX)",
@@ -341,6 +463,26 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       cuda_wave: { name: "CUDA 核心翻转波", desc: "256 块迷你 3D 瓦片对角波浪翻转" },
       supernova: { name: "超新星四炮齐发", desc: "四角加农炮齐射彩色粒子中央闪耀" },
       holo: { name: "全息 3D 打印", desc: "青色全息线框自下而上扫描固化上色" }
+    },
+    raceModes: {
+      sequential: "顺序接力 (经典)",
+      parallel: "四格同步竞速",
+      staggered: "阶梯反超",
+      climax_only: "直奔高潮"
+    },
+    drawingTools: {
+      pen: "手绘铅笔",
+      gantry: "机械绘图臂",
+      brush: "泼墨画刷",
+      laser_cnc: "CNC激光头",
+      mspaint: "Win98画图笔"
+    },
+    drawingPatterns: {
+      strokes: "手绘线条轮廓",
+      scanline: "逐行扫描",
+      spiral: "中心螺旋",
+      tiles: "多核分块",
+      stipple: "手工点彩"
     },
     layouts: {
       classic_2x2: "经典 2×2 竖屏 (9:16)",
@@ -385,6 +527,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     btnCopyPrompt: "프롬프트 복사",
     promptCopied: "복사 완료! AI로 이미지를 만든 뒤 Cmd+V로 바로 붙여넣으세요.",
     fxHeading: "Super GPU 클라이맥스 연출",
+    raceModeHeading: "레이스 모드",
+    toolHeading: "그리기 도구",
+    patternHeading: "그리기 방식",
     btnRandomFx: "랜덤 선택",
     slowMoLbl: "슬로우 모션 ● Replay",
     sfxLbl: "효과음 (Foley SFX)",
@@ -415,6 +560,26 @@ export const STRINGS: Record<LangCode, UiStrings> = {
       cuda_wave: { name: "CUDA 코어 타일 웨이브", desc: "256개 3D 타일이 대각선 파도로 반전" },
       supernova: { name: "슈퍼노바 캐논", desc: "4코너 캐논이 중앙으로 픽셀 폭발" },
       holo: { name: "홀로 3D 프린터", desc: "홀로그램 와이어프레임이 아래에서 위로 출력" }
+    },
+    raceModes: {
+      sequential: "순차 진행 (기본)",
+      parallel: "동시 출발 레이스",
+      staggered: "추월 릴레이",
+      climax_only: "Super GPU만"
+    },
+    drawingTools: {
+      pen: "손그림 펜",
+      gantry: "플로터 암",
+      brush: "잉크 붓",
+      laser_cnc: "CNC 레이저",
+      mspaint: "그림판98 커서"
+    },
+    drawingPatterns: {
+      strokes: "손그림 윤곽선",
+      scanline: "스캔라인",
+      spiral: "중심 나선형",
+      tiles: "멀티코어 타일",
+      stipple: "점묘화"
     },
     layouts: {
       classic_2x2: "클래식 2×2 세로 (9:16)",

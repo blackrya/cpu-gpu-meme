@@ -1,4 +1,5 @@
-import type { LayoutMode, PacingPreset, ProcessedTiers, StageTheme, StudioConfig, TimelinePhase } from "../types";
+import { getCardIconImage } from "../data/cardIcons";
+import type { DrawingTool, LayoutMode, PacingPreset, ProcessedTiers, RaceMode, StageTheme, StudioConfig, TimelinePhase } from "../types";
 
 export interface PanelRect {
   tierIdx: 0 | 1 | 2 | 3;
@@ -88,39 +89,92 @@ export function getStageDimensions(layout: LayoutMode, quality: "720p" | "1080p"
   return is1080 ? { w: 1080, h: 1920 } : { w: 720, h: 1280 };
 }
 
-export function computeTimeline(pacing: PacingPreset, slowMoReplay: boolean, layout: LayoutMode): TimelinePhase {
-  const scale = pacing === "fast" ? 0.62 : pacing === "classic" ? 1.45 : 1.0;
+export function computeTimeline(
+  pacing: PacingPreset,
+  slowMoReplay: boolean,
+  layout: LayoutMode,
+  raceMode: RaceMode = "sequential"
+): TimelinePhase {
+  const scale = pacing === "fast" ? 0.65 : pacing === "classic" ? 1.55 : 1.0;
   const isDuel = layout === "duel_1v1";
-  const t0Start = 0.4;
-  const t0End = t0Start + (isDuel ? 3.8 : 5.4) * scale;
-  const t1Start = t0Start + 0.55 * scale;
-  const t1End = t1Start + 3.6 * scale;
-  const t2Start = isDuel ? t0Start : t1Start + 1.25 * scale;
-  const t2End = t2Start + 2.4 * scale;
+  const is3Tier = layout === "tier_3";
+  const replayDur = slowMoReplay ? (pacing === "fast" ? 2.6 : pacing === "classic" ? 4.4 : 3.4) : 0;
 
-  const climaxStart = isDuel ? t0Start + 1.8 * scale : t2End + 0.55 * scale;
-  const climaxImpact = climaxStart + 0.42;
-  const climaxEnd = climaxStart + 1.15;
+  if (raceMode === "climax_only") {
+    const climaxStart = 0.45;
+    const climaxImpact = climaxStart + 0.36;
+    const climaxEnd = climaxStart + 0.85;
+    const replayStart = climaxEnd + 0.35;
+    const replayEnd = replayStart + replayDur;
+    const holdEnd = replayEnd + 1.8;
+    return {
+      totalDuration: holdEnd,
+      t0Start: 0, t0End: 0.01,
+      t1Start: 0, t1End: 0.01,
+      t2Start: 0, t2End: 0.01,
+      climaxStart, climaxImpact, climaxEnd, replayStart, replayEnd, holdEnd
+    };
+  }
 
-  const replayStart = climaxEnd + 0.35;
-  const replayDur = slowMoReplay ? 3.6 : 0;
+  if (raceMode === "parallel") {
+    // All 4 start at 0.35s! Super GPU blasts done in ~0.75s while CPU keeps scratching!
+    const start = 0.35;
+    const t0End = start + 11.5 * scale;
+    const t1End = start + 6.4 * scale;
+    const t2End = start + 3.2 * scale;
+    const climaxStart = start + 0.1;
+    const climaxImpact = climaxStart + 0.36;
+    const climaxEnd = climaxStart + 0.72;
+    const replayStart = t0End + 0.4;
+    const replayEnd = replayStart + replayDur;
+    const holdEnd = replayEnd + 2.0;
+    return {
+      totalDuration: holdEnd,
+      t0Start: start, t0End,
+      t1Start: start, t1End,
+      t2Start: start, t2End,
+      climaxStart, climaxImpact, climaxEnd, replayStart, replayEnd, holdEnd
+    };
+  }
+
+  if (raceMode === "staggered") {
+    const t0Start = 0.35;
+    const t0End = t0Start + 9.2 * scale;
+    const t1Start = t0Start + 1.4 * scale;
+    const t1End = t1Start + 5.4 * scale;
+    const t2Start = isDuel ? t0Start : t1Start + 1.8 * scale;
+    const t2End = t2Start + 3.0 * scale;
+    const climaxStart = t2End + 0.55 * scale;
+    const climaxImpact = climaxStart + 0.36;
+    const climaxEnd = climaxStart + 0.78;
+    const replayStart = climaxEnd + 0.4;
+    const replayEnd = replayStart + replayDur;
+    const holdEnd = Math.max(t0End + 1.2, replayEnd + 2.0);
+    return {
+      totalDuration: holdEnd,
+      t0Start, t0End, t1Start, t1End, t2Start, t2End,
+      climaxStart, climaxImpact, climaxEnd, replayStart, replayEnd, holdEnd
+    };
+  }
+
+  // DEFAULT: SEQUENTIAL (Classic 2M-view viral build-up: CPU -> High-End CPU -> GPU -> Super GPU!)
+  const t0Start = 0.35;
+  const t0End = t0Start + (isDuel ? 6.5 : 5.4) * scale;
+  const t1Start = isDuel || is3Tier ? t0End : t0End + 0.3;
+  const t1End = isDuel || is3Tier ? t0End : t1Start + 3.6 * scale;
+  const t2Start = isDuel ? t0End : t1End + 0.3;
+  const t2End = isDuel ? t0End : t2Start + 2.3 * scale;
+  const climaxStart = t2End + 0.45;
+  const climaxImpact = climaxStart + 0.36;
+  const climaxEnd = climaxStart + 0.78;
+  const replayStart = climaxEnd + 0.4;
   const replayEnd = replayStart + replayDur;
   const holdEnd = replayEnd + 2.2;
 
   return {
     totalDuration: holdEnd,
-    t0Start,
-    t0End,
-    t1Start,
-    t1End,
-    t2Start,
-    t2End,
-    climaxStart,
-    climaxImpact,
-    climaxEnd,
-    replayStart,
-    replayEnd,
-    holdEnd
+    t0Start, t0End, t1Start, t1End, t2Start, t2End,
+    climaxStart, climaxImpact, climaxEnd, replayStart, replayEnd, holdEnd
   };
 }
 
@@ -146,9 +200,10 @@ export function computePanelRects(layout: LayoutMode, w: number, h: number): Pan
   const availH = h - headerH - padBot;
 
   const makeRect = (tierIdx: 0 | 1 | 2 | 3, x: number, y: number, pw: number, ph: number): PanelRect => {
-    const labelH = Math.max(38, ph * 0.14);
-    const artSpaceW = pw * 0.84;
-    const artSpaceH = (ph - labelH) * 0.84;
+    const labelH = Math.max(34, ph * 0.12);
+    const timerH = Math.max(30, ph * 0.1);
+    const artSpaceW = pw * 0.94;
+    const artSpaceH = (ph - labelH - timerH) * 0.94;
     const artSize = Math.min(artSpaceW, artSpaceH);
     return {
       tierIdx,
@@ -157,7 +212,7 @@ export function computePanelRects(layout: LayoutMode, w: number, h: number): Pan
       w: pw,
       h: ph,
       artX: x + (pw - artSize) * 0.5,
-      artY: y + labelH + (ph - labelH - artSize) * 0.48,
+      artY: y + labelH + (ph - labelH - timerH - artSize) * 0.48,
       artSize
     };
   };
@@ -221,7 +276,7 @@ export class RaceRenderer {
       onReplayWhoosh?: () => void;
     }
   ): TimelinePhase {
-    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+    const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
     const pal = THEMES[config.stageTheme];
     const panels = computePanelRects(config.layout, w, h);
 
@@ -294,14 +349,14 @@ export class RaceRenderer {
       this.drawPanelBase(ctx, p, config, pal, timeSec, tl);
 
       if (p.tierIdx === 0) {
-        const prog = clamp01((timeSec - tl.t0Start) / Math.max(0.1, tl.t0End - tl.t0Start));
+        const prog = clamp01((timeSec - tl.t0Start) / Math.max(0.05, tl.t0End - tl.t0Start));
         const invertSketch = config.stageTheme === "cyber" || config.stageTheme === "blueprint";
-        this.drawGantryTier(ctx, p, tiers.cpuSketch, prog, 1, pal, timeSec, invertSketch);
+        this.drawProgressiveTier(ctx, p, tiers.cpuSketch, tiers, prog, 1, config, pal, timeSec, invertSketch);
       } else if (p.tierIdx === 1) {
-        const prog = clamp01((timeSec - tl.t1Start) / Math.max(0.1, tl.t1End - tl.t1Start));
-        this.drawGantryTier(ctx, p, tiers.highCpuShaded, prog, 3, pal, timeSec, false);
+        const prog = clamp01((timeSec - tl.t1Start) / Math.max(0.05, tl.t1End - tl.t1Start));
+        this.drawProgressiveTier(ctx, p, tiers.highCpuShaded, tiers, prog, 2, config, pal, timeSec, false);
       } else if (p.tierIdx === 2) {
-        const prog = clamp01((timeSec - tl.t2Start) / Math.max(0.1, tl.t2End - tl.t2Start));
+        const prog = clamp01((timeSec - tl.t2Start) / Math.max(0.05, tl.t2End - tl.t2Start));
         this.drawGpuParallelTiles(ctx, p, tiers.gpuClay, prog, pal, timeSec);
       } else {
         // SUPER GPU Panel! During Replay, replay the climax effect in buttery 0.25x slow-motion!
@@ -313,6 +368,8 @@ export class RaceRenderer {
 
       if (config.layout === "benchmark_hud") {
         this.drawBenchmarkOverlay(ctx, p, timeSec, tl, pal);
+      } else {
+        this.drawTierSpeedTimer(ctx, p, timeSec, tl, pal);
       }
     }
 
@@ -369,21 +426,71 @@ export class RaceRenderer {
     pal: ThemePalette
   ): void {
     const isWide = config.layout === "strip_1x4";
-    const titleSize = Math.round(Math.min(w, h) * (isWide ? 0.068 : 0.072));
-    const subSize = Math.round(titleSize * 0.52);
-    const topY = isWide ? h * 0.07 : h * 0.058;
+    const titleSize = Math.round(Math.min(w, h) * (isWide ? 0.062 : 0.064));
+    const subSize = Math.round(titleSize * 0.5);
+    const topY = isWide ? h * 0.062 : h * 0.048;
+    const rawTitle = (config.title || "CPU vs GPU").trim();
 
     ctx.save();
-    ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = `800 ${titleSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
-    ctx.fillStyle = pal.titleColor;
-    ctx.fillText(config.title || "CPU vs GPU", w * 0.5, topY);
+
+    // Iconic Viral Badge Header when title follows "X vs Y" pattern!
+    const vsMatch = rawTitle.match(/^(.+?)\s+(vs\.?)\s+(.+)$/i);
+    if (vsMatch) {
+      const leftTxt = vsMatch[1].trim();
+      const midTxt = vsMatch[2].trim().toLowerCase();
+      const rightTxt = vsMatch[3].trim();
+      const padX = titleSize * 0.36;
+      const padY = titleSize * 0.22;
+      const gap = titleSize * 0.28;
+
+      const lw = ctx.measureText(leftTxt).width + padX * 2;
+      const rw = ctx.measureText(rightTxt).width + padX * 2;
+      ctx.font = `700 ${Math.round(titleSize * 0.72)}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+      const mw = ctx.measureText(midTxt).width;
+      const totalW = lw + gap + mw + gap + rw;
+      let curX = (w - totalW) * 0.5;
+      const bh = titleSize + padY * 2;
+      const by = topY - bh * 0.5;
+      const rad = titleSize * 0.24;
+
+      // Left [CPU] Blue Badge
+      ctx.fillStyle = "#3B82F6";
+      ctx.beginPath();
+      ctx.roundRect(curX, by, lw, bh, rad);
+      ctx.fill();
+      ctx.font = `800 ${titleSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textAlign = "center";
+      ctx.fillText(leftTxt, curX + lw * 0.5, topY + 1);
+      curX += lw + gap;
+
+      // Middle "vs"
+      ctx.font = `700 ${Math.round(titleSize * 0.72)}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+      ctx.fillStyle = pal.subColor;
+      ctx.fillText(midTxt, curX + mw * 0.5, topY + 1);
+      curX += mw + gap;
+
+      // Right [GPU] Gold Badge
+      ctx.fillStyle = "#FACC15";
+      ctx.beginPath();
+      ctx.roundRect(curX, by, rw, bh, rad);
+      ctx.fill();
+      ctx.font = `800 ${titleSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+      ctx.fillStyle = "#0F172A";
+      ctx.fillText(rightTxt, curX + rw * 0.5, topY + 1);
+    } else {
+      ctx.textAlign = "center";
+      ctx.fillStyle = pal.titleColor;
+      ctx.fillText(rawTitle, w * 0.5, topY);
+    }
 
     if (config.subtitle.trim()) {
+      ctx.textAlign = "center";
       ctx.font = `600 ${subSize}px "Inter", system-ui, sans-serif`;
       ctx.fillStyle = pal.subColor;
-      ctx.fillText(config.subtitle, w * 0.5, topY + titleSize * 0.82);
+      ctx.fillText(config.subtitle, w * 0.5, topY + titleSize * 1.15);
     }
     ctx.restore();
   }
@@ -406,67 +513,295 @@ export class RaceRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Panel Tier Label
+    // Panel Tier Label (+ optional user-chosen Vector AI Logo / Uploaded Image / Emoji, default NONE!)
     const labelSize = Math.max(16, Math.round(Math.min(p.w, p.h) * 0.072));
     ctx.font = `800 ${labelSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
     ctx.fillStyle = p.tierIdx === 3 && timeSec >= tl.climaxImpact ? pal.accent : pal.labelColor;
-    ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(config.tierLabels[p.tierIdx] || `Tier ${p.tierIdx + 1}`, p.x + p.w * 0.5, p.y + labelSize * 1.15);
+    const icon = (config.tierIcons?.[p.tierIdx] || "").trim();
+    const text = config.tierLabels[p.tierIdx] || `Tier ${p.tierIdx + 1}`;
+    const cy = p.y + labelSize * 1.12;
+    const iconImg = getCardIconImage(icon);
+
+    if (iconImg) {
+      const iconSize = Math.round(labelSize * 1.22);
+      const gap = Math.round(labelSize * 0.3);
+      const textW = ctx.measureText(text).width;
+      const totalW = iconSize + gap + textW;
+      const startX = p.x + (p.w - totalW) * 0.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(startX, cy - iconSize * 0.5, iconSize, iconSize, iconSize * 0.24);
+      ctx.clip();
+      ctx.drawImage(iconImg, startX, cy - iconSize * 0.5, iconSize, iconSize);
+      ctx.restore();
+      ctx.textAlign = "left";
+      ctx.fillText(text, startX + iconSize + gap, cy + 1);
+    } else {
+      ctx.textAlign = "center";
+      const fullLabel = icon && !icon.startsWith("svg:") && !icon.startsWith("data:") ? `${icon} ${text}` : text;
+      ctx.fillText(fullLabel, p.x + p.w * 0.5, cy);
+    }
     ctx.restore();
   }
 
-  /** CPU (1 mechanical gantry arm) & High-End CPU (3 parallel gantry arms) */
-  private drawGantryTier(
+  /** Draw active Drawing Tool (Hand Sketch Pen, Plotter Gantry, Paintbrush, CNC Laser, MS Paint 98!) */
+  private drawToolAtTip(
+    ctx: CanvasRenderingContext2D,
+    tool: DrawingTool,
+    p: PanelRect,
+    tipX: number,
+    tipY: number,
+    pal: ThemePalette,
+    timeSec: number
+  ): void {
+    const s = Math.max(16, p.w * 0.085);
+    ctx.save();
+
+    if (tool === "gantry") {
+      ctx.strokeStyle = pal.gantryRail;
+      ctx.lineWidth = Math.max(2.5, p.w * 0.009);
+      ctx.beginPath();
+      ctx.moveTo(p.x + p.w * 0.04, tipY);
+      ctx.lineTo(p.x + p.w * 0.96, tipY);
+      ctx.stroke();
+      const headS = Math.max(10, p.w * 0.042);
+      ctx.fillStyle = pal.gantryHead;
+      ctx.beginPath();
+      ctx.roundRect(tipX - headS * 0.65, tipY - headS * 0.55, headS * 1.3, headS * 1.1, 4);
+      ctx.fill();
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, headS * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tool === "laser_cnc") {
+      // Glowing CNC Laser beam from top rail to exact tip + sparks!
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tipX, p.artY - 12);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 5 + Math.sin(timeSec * 45) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        const ang = timeSec * 12 + i * 1.5;
+        ctx.fillStyle = i % 2 === 0 ? "#FACC15" : "#38BDF8";
+        ctx.fillRect(tipX + Math.cos(ang) * 11, tipY + Math.sin(ang) * 9, 3, 3);
+      }
+    } else if (tool === "brush") {
+      // Tilted artist paintbrush + tiny ink splatters around tip!
+      const wiggle = Math.sin(timeSec * 22) * 0.14;
+      ctx.translate(tipX, tipY);
+      ctx.rotate(-0.62 + wiggle);
+      ctx.fillStyle = "#1E293B";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(s * 0.35, -s * 0.45);
+      ctx.lineTo(-s * 0.18, -s * 0.48);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#94A3B8";
+      ctx.fillRect(-s * 0.15, -s * 0.72, s * 0.44, s * 0.28);
+      ctx.fillStyle = "#EA580C";
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.13, -s * 2.1, s * 0.38, s * 1.42, 6);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.fillStyle = pal.accent;
+      for (let i = 0; i < 3; i++) {
+        const a = timeSec * 15 + i * 2.2;
+        ctx.beginPath();
+        ctx.arc(tipX + Math.cos(a) * 12, tipY + Math.sin(a) * 10, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (tool === "mspaint") {
+      // Retro Windows 98 MS Paint Pixel Pencil!
+      ctx.translate(tipX, tipY);
+      ctx.rotate(-0.78);
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(-2, -4, 4, 4);
+      ctx.fillStyle = "#FDE68A";
+      ctx.fillRect(-4, -12, 8, 8);
+      ctx.fillStyle = "#FACC15";
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-5, -34, 10, 22);
+      ctx.strokeRect(-5, -34, 10, 22);
+      ctx.fillStyle = "#FB7185";
+      ctx.fillRect(-5, -42, 10, 8);
+      ctx.strokeRect(-5, -42, 10, 8);
+    } else {
+      // DEFAULT: Hand Sketch Pen (tilted wooden/yellow pencil wiggling naturally!)
+      const wiggle = Math.sin(timeSec * 24) * 0.12;
+      ctx.translate(tipX, tipY);
+      ctx.rotate(-0.68 + wiggle);
+      // Graphite tip
+      ctx.fillStyle = "#181520";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(s * 0.16, -s * 0.32);
+      ctx.lineTo(-s * 0.16, -s * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      // Wood cone
+      ctx.fillStyle = "#FDE68A";
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.16, -s * 0.32);
+      ctx.lineTo(s * 0.16, -s * 0.32);
+      ctx.lineTo(s * 0.24, -s * 0.68);
+      ctx.lineTo(-s * 0.24, -s * 0.68);
+      ctx.closePath();
+      ctx.fill();
+      // Pencil barrel
+      ctx.fillStyle = "#F59E0B";
+      ctx.strokeStyle = "#181520";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.24, -s * 2.15, s * 0.48, s * 1.5, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Pink eraser
+      ctx.fillStyle = "#FB7185";
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.24, -s * 2.48, s * 0.48, s * 0.36, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Progressive Tier Reveal supporting ALL 5 Drawing Patterns + ALL 5 Drawing Tools! */
+  private drawProgressiveTier(
     ctx: CanvasRenderingContext2D,
     p: PanelRect,
     art: HTMLCanvasElement,
+    tiers: ProcessedTiers,
     progress: number,
     armCount: number,
+    config: StudioConfig,
     pal: ThemePalette,
     timeSec: number,
     invertInk = false
   ): void {
     if (progress <= 0) return;
-    const bandH = p.artSize / armCount;
+    const pat = config.drawingPattern;
+
+    if (progress >= 0.995) {
+      ctx.save();
+      if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
+      ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
+      ctx.restore();
+      return;
+    }
+
+    let tipX = p.artX + p.artSize * 0.5;
+    let tipY = p.artY + p.artSize * 0.5;
 
     ctx.save();
-    // Clip and reveal each horizontal band drawn by its gantry arm
-    for (let a = 0; a < armCount; a++) {
-      const bandTop = p.artY + a * bandH;
-      const revealH = bandH * progress;
+    if (pat === "strokes" && tiers.contourPoints.length > 10) {
+      // 1. HAND-DRAWN STROKES (Default!): Traces real ordered contours of the artwork with organic brush circles!
+      const pts = tiers.contourPoints;
+      const maxIdx = Math.max(1, Math.floor(pts.length * progress));
+      const brushR = Math.max(18, p.artSize * 0.145);
+
       ctx.save();
       ctx.beginPath();
-      ctx.rect(p.artX, bandTop, p.artSize, revealH);
+      for (let i = 0; i < maxIdx; i++) {
+        const px = p.artX + pts[i].x * p.artSize;
+        const py = p.artY + pts[i].y * p.artSize;
+        ctx.moveTo(px + brushR, py);
+        ctx.arc(px, py, brushR, 0, Math.PI * 2);
+      }
       ctx.clip();
       if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
       ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
       ctx.restore();
 
-      // Draw active mechanical X-Y plotter gantry bar while drawing!
-      if (progress > 0.005 && progress < 0.995) {
+      const last = pts[Math.min(pts.length - 1, maxIdx - 1)];
+      tipX = p.artX + last.x * p.artSize;
+      tipY = p.artY + last.y * p.artSize;
+      this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
+    } else if (pat === "spiral") {
+      // 3. CENTER SPIRAL OUT
+      const cx = p.artX + p.artSize * 0.5;
+      const cy = p.artY + p.artSize * 0.5;
+      const maxR = p.artSize * 0.74 * progress;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(4, maxR), 0, Math.PI * 2);
+      ctx.clip();
+      if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
+      ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
+      ctx.restore();
+      const ang = progress * Math.PI * 14;
+      tipX = cx + Math.cos(ang) * maxR * 0.82;
+      tipY = cy + Math.sin(ang) * maxR * 0.82;
+      this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
+    } else if (pat === "tiles") {
+      // 4. MULTI-CORE TILES
+      const g = 3;
+      const tw = p.artSize / g;
+      const total = g * g;
+      const activeFloat = progress * total;
+      for (let idx = 0; idx < total; idx++) {
+        const localP = clamp01(activeFloat - idx);
+        if (localP <= 0) continue;
+        const c = idx % g;
+        const r = Math.floor(idx / g);
+        const tx = p.artX + c * tw;
+        const ty = p.artY + r * tw;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(tx, ty, tw + 0.5, tw * localP + 0.5);
+        ctx.clip();
+        if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
+        ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
+        ctx.restore();
+        if (localP < 0.98) {
+          tipX = tx + tw * (0.2 + 0.6 * (Math.sin(timeSec * 18 + idx) * 0.5 + 0.5));
+          tipY = ty + tw * localP;
+        }
+      }
+      this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
+    } else if (pat === "stipple") {
+      // 5. STIPPLE DOTS
+      const count = Math.floor(tiers.particles.length * progress);
+      for (let i = 0; i < count; i++) {
+        const pt = tiers.particles[i];
+        const px = p.artX + pt.tx * p.artSize;
+        const py = p.artY + pt.ty * p.artSize;
+        ctx.fillStyle = invertInk ? "#E2E8F0" : `rgb(${Math.round(pt.r * 0.35)},${Math.round(pt.g * 0.35)},${Math.round(pt.b * 0.35)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.2, p.artSize * 0.01), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (count > 0) {
+        const last = tiers.particles[Math.min(tiers.particles.length - 1, count - 1)];
+        tipX = p.artX + last.tx * p.artSize;
+        tipY = p.artY + last.ty * p.artSize;
+      }
+      this.drawToolAtTip(ctx, config.drawingTool, p, tipX, tipY, pal, timeSec);
+    } else {
+      // 2. X-Y SCANLINE
+      const bandH = p.artSize / armCount;
+      for (let a = 0; a < armCount; a++) {
+        const bandTop = p.artY + a * bandH;
+        const revealH = bandH * progress;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(p.artX, bandTop, p.artSize, revealH);
+        ctx.clip();
+        if (invertInk) ctx.filter = "invert(1) brightness(1.45)";
+        ctx.drawImage(art, p.artX, p.artY, p.artSize, p.artSize);
+        ctx.restore();
         const penY = bandTop + revealH;
-        const sweep = (Math.sin(timeSec * (armCount === 1 ? 9 : 16) + a * 2.1) * 0.5 + 0.5);
+        const sweep = Math.sin(timeSec * (armCount === 1 ? 9 : 16) + a * 2.1) * 0.5 + 0.5;
         const penX = p.artX + p.artSize * (0.12 + sweep * 0.76);
-
-        // Horizontal rail bar
-        ctx.strokeStyle = pal.gantryRail;
-        ctx.lineWidth = Math.max(2.5, p.w * 0.009);
-        ctx.beginPath();
-        ctx.moveTo(p.x + p.w * 0.04, penY);
-        ctx.lineTo(p.x + p.w * 0.96, penY);
-        ctx.stroke();
-
-        // Plotter carriage head + stylus tip
-        const headS = Math.max(10, p.w * 0.042);
-        ctx.fillStyle = pal.gantryHead;
-        ctx.beginPath();
-        ctx.roundRect(penX - headS * 0.65, penY - headS * 0.55, headS * 1.3, headS * 1.1, 4);
-        ctx.fill();
-        ctx.fillStyle = pal.accent;
-        ctx.beginPath();
-        ctx.arc(penX, penY, headS * 0.25, 0, Math.PI * 2);
-        ctx.fill();
+        this.drawToolAtTip(ctx, config.drawingTool, p, penX, penY, pal, timeSec);
       }
     }
     ctx.restore();
@@ -797,6 +1132,53 @@ export class RaceRenderer {
       }
     }
 
+    ctx.restore();
+  }
+
+  /** Iconic viral speed-comparison timer below each character (e.g. 13.0s · 7.9s · 4.6s · 0.42s)! */
+  private drawTierSpeedTimer(
+    ctx: CanvasRenderingContext2D,
+    p: PanelRect,
+    timeSec: number,
+    tl: TimelinePhase,
+    pal: ThemePalette
+  ): void {
+    const spans: [number, number][] = [
+      [tl.t0Start, tl.t0End],
+      [tl.t1Start, tl.t1End],
+      [tl.t2Start, tl.t2End],
+      [tl.climaxStart, tl.climaxEnd]
+    ];
+    const [s, e] = spans[p.tierIdx];
+    const started = timeSec >= s;
+    const finished = timeSec >= e;
+    const elapsed = started ? Math.min(e - s, timeSec - s) : 0;
+    const label = !started ? "0.0s" : p.tierIdx === 3 ? `${elapsed.toFixed(2)}s` : `${elapsed.toFixed(1)}s`;
+
+    const fs = Math.max(13, Math.round(Math.min(p.w, p.h) * 0.056));
+    const ty = p.y + p.h - fs * 0.95;
+    ctx.save();
+    ctx.font = `800 ${fs}px "JetBrains Mono", monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    if (finished && p.tierIdx === 3) {
+      const tw = ctx.measureText(label).width + fs * 1.1;
+      const th = fs * 1.48;
+      ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+      ctx.strokeStyle = "#10B981";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(p.x + p.w * 0.5 - tw * 0.5, ty - th * 0.5, tw, th, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#10B981";
+      ctx.fillText(label, p.x + p.w * 0.5, ty + 0.5);
+    } else {
+      ctx.fillStyle = finished ? pal.labelColor : started ? pal.accent : pal.subColor;
+      ctx.globalAlpha = started ? 1 : 0.45;
+      ctx.fillText(label, p.x + p.w * 0.5, ty);
+    }
     ctx.restore();
   }
 

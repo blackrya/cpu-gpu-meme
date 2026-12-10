@@ -37,6 +37,7 @@ html, body {
   color: var(--ink);
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 .mono {
@@ -111,6 +112,90 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* CUSTOM LANGUAGE PICKER */
+.lang-picker {
+  position: relative;
+}
+
+.lang-btn {
+  height: 36px;
+  padding: 0 10px 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.lang-btn:hover {
+  border-color: var(--border-hi);
+}
+
+.lang-flag {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.lang-label {
+  line-height: 1;
+}
+
+.lang-caret {
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 152px;
+  padding: 5px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+
+.lang-option {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.lang-option:hover {
+  background: var(--surface-2);
+}
+
+.lang-option.active {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--accent);
 }
 
 /* BUTTONS & INPUTS */
@@ -209,10 +294,22 @@ html, body {
   padding: 0 11px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background-color: var(--bg);
   color: var(--ink);
   font-family: inherit;
   font-size: 0.84rem;
+  line-height: 34px;
+}
+
+.wb-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 28px 0 11px;
+  line-height: normal;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  cursor: pointer;
 }
 
 .wb-input:focus,
@@ -573,6 +670,171 @@ html, body {
   gap: 7px;
 }
 
+.tier-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tier-input-wrap .wb-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tier-icon-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-hi);
+  background: var(--bg);
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.tier-icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.tier-icon-btn.has-icon {
+  border-style: solid;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--ink);
+  font-size: 1rem;
+  padding: 3px;
+}
+
+.tier-icon-btn img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+}
+
+/* ICON PICKER POPOVER */
+.icon-popover {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(8, 10, 18, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.icon-popover-card {
+  width: min(440px, 100%);
+  max-height: 86vh;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5);
+}
+
+.icon-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.icon-popover-head strong {
+  font-size: 0.92rem;
+}
+
+.icon-popover-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lb-close.sm {
+  position: static;
+  width: 28px;
+  height: 28px;
+  font-size: 1.05rem;
+}
+
+.icon-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: 58vh;
+  padding-right: 4px;
+}
+
+.icon-group-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+}
+
+.icon-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.icon-chip {
+  height: 44px;
+  padding: 4px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.icon-chip img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+  display: block;
+}
+
+.icon-chip:hover {
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.12);
+  transform: scale(1.06);
+}
+
+.icon-custom-row {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.icon-custom-row .wb-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .wb-input.sm {
   height: 32px;
   font-size: 0.78rem;
@@ -803,5 +1065,55 @@ html, body {
   .wb-brand-txt small,
   #txt-header-export {
     display: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .wb-header {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .wb-logo-mark {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+  }
+  .wb-brand-txt strong {
+    font-size: 0.88rem;
+  }
+  .wb-header-actions {
+    gap: 6px;
+  }
+  .lang-btn {
+    height: 34px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .lang-label {
+    display: none;
+  }
+  .wb-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  #btn-header-export {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+  .transport-bar {
+    gap: 10px;
+  }
+  .transport-btns {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .transport-btns > button {
+    flex: 1;
+  }
+  .scrubber-wrap {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
   }
 }

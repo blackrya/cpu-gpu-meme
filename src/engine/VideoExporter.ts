@@ -23,7 +23,7 @@ export async function exportRaceVideo(
 ): Promise<ExportResult> {
   const { w, h } = getStageDimensions(config.layout, config.exportQuality);
   const fps = config.exportFps;
-  const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout);
+  const tl = computeTimeline(config.pacing, config.slowMoReplay, config.layout, config.raceMode);
   const totalFrames = Math.ceil(tl.totalDuration * fps);
 
   const offCanvas = document.createElement("canvas");

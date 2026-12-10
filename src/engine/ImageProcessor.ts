@@ -2,7 +2,7 @@ import type { PixelParticle, ProcessedTiers } from "../types";
 
 export type ImageSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
-function drawFitCentered(src: ImageSource, size: number, padRatio = 0.08): HTMLCanvasElement {
+function drawFitCentered(src: ImageSource, size: number, padRatio = 0.03): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;
@@ -190,30 +190,32 @@ function buildTiersFromColorCanvas(colorCanvas: HTMLCanvasElement): ProcessedTie
       const e = edge[p];
       const lum = luma[p];
 
-      // Tier 0: Pure line-art sketch
-      const inkStrength = e > 32 ? Math.min(255, (e - 26) * 2.4) : 0;
-      if (inkStrength > 10) {
-        d0[i] = 34;
-        d0[i + 1] = 32;
-        d0[i + 2] = 44;
+      // Tier 0: Ultra-crisp fine-liner ink Line-Art (no muddy gray fills)
+      const inkStrength = e > 36 ? Math.min(255, (e - 32) * 2.8) : 0;
+      if (inkStrength > 18) {
+        d0[i] = 28;
+        d0[i + 1] = 26;
+        d0[i + 2] = 38;
         d0[i + 3] = Math.round((inkStrength * a) / 255);
       }
 
-      // Tier 1: Pencil shaded grayscale with subtle diagonal graphite hatch
-      const hatch = ((x + y) % 5 === 0 && lum < 165) ? -22 : 0;
-      const shade = Math.max(24, Math.min(244, lum * 0.72 + 72 + hatch - e * 0.55));
+      // Tier 1: Authentic Graphite Pencil Cross-Hatch Sketch (distinct diagonal strokes + darker ink!)
+      const hatchA = ((x + y) % 6 === 0 && lum < 195) ? -42 : 0;
+      const hatchB = ((x - y + 1024) % 9 === 0 && lum < 130) ? -36 : 0;
+      const shade = Math.max(20, Math.min(235, lum * 0.58 + 78 + hatchA + hatchB - e * 0.72));
       d1[i] = shade;
       d1[i + 1] = shade - 2;
-      d1[i + 2] = shade - 4;
+      d1[i + 2] = shade - 5;
       d1[i + 3] = a;
 
-      // Tier 2: Smooth 3D Clay / Studio Monochrome AO
+      // Tier 2: Smooth Bright 3D Matte White/Silver Clay Render (soft studio AO, NO harsh dark ink!)
       const normY = y / size;
-      const studioRim = (1 - normY) * 20;
-      const clay = Math.max(38, Math.min(248, lum * 0.86 + 34 + studioRim - e * 0.22));
-      d2[i] = Math.min(255, clay + 5);
-      d2[i + 1] = clay + 2;
-      d2[i + 2] = Math.max(0, clay - 4);
+      const normX = x / size;
+      const topRim = (1 - normY) * 26 + (1 - normX) * 10;
+      const clay = Math.max(115, Math.min(253, lum * 0.42 + 132 + topRim - e * 0.06));
+      d2[i] = Math.min(255, clay + 3);
+      d2[i + 1] = Math.min(255, clay + 4);
+      d2[i + 2] = Math.min(255, clay + 10);
       d2[i + 3] = a;
     }
   }
@@ -241,13 +243,54 @@ function buildTiersFromColorCanvas(colorCanvas: HTMLCanvasElement): ProcessedTie
     }
   }
 
+  // Extract real ordered contour points (greedy nearest-neighbor trace along Sobel edges!)
+  // so "Hand-Drawn Strokes" traces actual outlines of ANY image like a real artist!
+  const rawEdges: { x: number; y: number }[] = [];
+  const eStep = Math.max(4, Math.round(size / 84));
+  for (let y = eStep; y < size - eStep; y += eStep) {
+    for (let x = eStep; x < size - eStep; x += eStep) {
+      const p = y * size + x;
+      if (alpha[p] > 30 && edge[p] > 42) {
+        rawEdges.push({ x: x / size, y: y / size });
+      }
+    }
+  }
+  const contourPoints: { x: number; y: number }[] = [];
+  if (rawEdges.length > 0) {
+    const used = new Uint8Array(rawEdges.length);
+    let curIdx = 0;
+    used[0] = 1;
+    contourPoints.push(rawEdges[0]);
+    const maxPts = Math.min(rawEdges.length, 480);
+    for (let k = 1; k < maxPts; k++) {
+      const cur = rawEdges[curIdx];
+      let bestIdx = -1;
+      let bestDist = 1e9;
+      for (let j = 0; j < rawEdges.length; j++) {
+        if (used[j]) continue;
+        const dx = rawEdges[j].x - cur.x;
+        const dy = rawEdges[j].y - cur.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestDist) {
+          bestDist = d2;
+          bestIdx = j;
+        }
+      }
+      if (bestIdx < 0) break;
+      used[bestIdx] = 1;
+      curIdx = bestIdx;
+      contourPoints.push(rawEdges[bestIdx]);
+    }
+  }
+
   return {
     size,
     cpuSketch,
     highCpuShaded,
     gpuClay,
     superGpuColor: colorCanvas,
-    particles
+    particles,
+    contourPoints
   };
 }
 
@@ -257,7 +300,7 @@ export function processSingleImage(
   bgTolerance: number,
   size = 512
 ): ProcessedTiers {
-  let base = drawFitCentered(src, size, 0.08);
+  let base = drawFitCentered(src, size, 0.03);
   if (removeBg) {
     base = stripSolidBackground(base, bgTolerance);
   }
@@ -271,7 +314,7 @@ export function processFourCustomImages(
   size = 512
 ): ProcessedTiers {
   const prep = (s: ImageSource) => {
-    let c = drawFitCentered(s, size, 0.08);
+    let c = drawFitCentered(s, size, 0.03);
     if (removeBg) c = stripSolidBackground(c, bgTolerance);
     return c;
   };
@@ -286,7 +329,8 @@ export function processFourCustomImages(
     highCpuShaded: c1,
     gpuClay: c2,
     superGpuColor: c3,
-    particles: full.particles
+    particles: full.particles,
+    contourPoints: full.contourPoints
   };
 }
 

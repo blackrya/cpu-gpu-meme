@@ -29,7 +29,14 @@
       </div>
 
       <div class="wb-header-actions">
-        <select id="sel-lang" class="wb-select mono" aria-label="Language"></select>
+        <div id="lang-picker" class="lang-picker">
+          <button id="btn-lang" class="lang-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+            <span id="lang-flag" class="lang-flag">🇺🇸</span>
+            <span id="lang-label" class="lang-label">English</span>
+            <svg class="lang-caret" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="lang-menu" class="lang-menu hidden" role="listbox" aria-label="Language"></div>
+        </div>
         <button id="btn-theme-toggle" class="wb-icon-btn" type="button" title="Toggle Light / Dark UI" aria-label="Toggle Light / Dark UI">
           <svg id="ic-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         </button>
@@ -145,6 +152,21 @@
                 <input id="chk-sfx" type="checkbox" checked />
               </label>
             </div>
+
+            <div class="control-section">
+              <h3 id="txt-race-mode-heading">Race Mode</h3>
+              <div id="race-mode-pills" class="pill-grid"></div>
+            </div>
+
+            <div class="control-section">
+              <h3 id="txt-tool-heading">Drawing Tool</h3>
+              <div id="tool-pills" class="pill-grid"></div>
+            </div>
+
+            <div class="control-section">
+              <h3 id="txt-pattern-heading">Drawing Pattern</h3>
+              <div id="pattern-pills" class="pill-grid"></div>
+            </div>
           </section>
 
           <!-- TAB 3: LAYOUT, THEME, PACING & LABELS -->
@@ -179,10 +201,22 @@
                 <select id="sel-label-preset" class="wb-select"></select>
               </div>
               <div class="tier-inputs-grid">
-                <input id="inp-tier-0" class="wb-input sm" type="text" value="CPU" />
-                <input id="inp-tier-1" class="wb-input sm" type="text" value="High-End CPU" />
-                <input id="inp-tier-2" class="wb-input sm" type="text" value="GPU" />
-                <input id="inp-tier-3" class="wb-input sm" type="text" value="Super GPU" />
+                <div class="tier-input-wrap">
+                  <button class="tier-icon-btn" data-tier="0" type="button" title="Pick card icon" aria-label="Pick card 1 icon">+</button>
+                  <input id="inp-tier-0" class="wb-input sm" type="text" value="CPU" />
+                </div>
+                <div class="tier-input-wrap">
+                  <button class="tier-icon-btn" data-tier="1" type="button" title="Pick card icon" aria-label="Pick card 2 icon">+</button>
+                  <input id="inp-tier-1" class="wb-input sm" type="text" value="High-End CPU" />
+                </div>
+                <div class="tier-input-wrap">
+                  <button class="tier-icon-btn" data-tier="2" type="button" title="Pick card icon" aria-label="Pick card 3 icon">+</button>
+                  <input id="inp-tier-2" class="wb-input sm" type="text" value="GPU" />
+                </div>
+                <div class="tier-input-wrap">
+                  <button class="tier-icon-btn" data-tier="3" type="button" title="Pick card icon" aria-label="Pick card 4 icon">+</button>
+                  <input id="inp-tier-3" class="wb-input sm" type="text" value="Super GPU" />
+                </div>
               </div>
             </div>
           </section>
@@ -236,6 +270,26 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- ICON PICKER POPOVER -->
+  <div id="icon-picker-popover" class="icon-popover hidden" role="dialog" aria-modal="true" aria-label="Card Icon Picker">
+    <div class="icon-popover-card">
+      <div class="icon-popover-head">
+        <strong id="txt-icon-picker-title">Card Icon</strong>
+        <div class="icon-popover-actions">
+          <button id="btn-icon-none" class="wb-btn-ghost sm" type="button">None</button>
+          <button id="btn-icon-close" class="lb-close sm" type="button" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div id="icon-groups" class="icon-groups"></div>
+      <div class="icon-custom-row">
+        <input id="inp-custom-icon" class="wb-input sm" type="text" maxlength="4" placeholder="Custom emoji..." />
+        <button id="btn-apply-custom-icon" class="wb-btn-primary sm" type="button">OK</button>
+        <button id="btn-upload-mini-icon" class="wb-btn-secondary sm" type="button" title="Upload PNG/SVG icon">Upload</button>
+        <input id="inp-upload-mini-icon" type="file" accept="image/*" hidden />
+      </div>
+    </div>
   </div>
 
   <!-- LIGHTBOX GALLERY MODAL -->
