@@ -3,6 +3,12 @@
 **Live Demo:** https://minhanh.fun/cpu-gpu-meme/  
 Part of **[Mian Arcade](https://minhanh.fun/)** by [@mianmakes](https://x.com/mianmakes).
 
+<p align="center">
+  <a href="https://minhanh.fun/cpu-gpu-meme/">
+    <img src="./assets/demo.gif" alt="CPU vs GPU Studio — Live 60fps Hardware & AI Race Demo" width="760" />
+  </a>
+</p>
+
 Turn any image into a viral **60fps CPU vs GPU (or AI vs AI) drawing-race MP4** right in your browser — 100% client-side, zero login, zero watermark, MIT Open Source.
 
 ## Highlights
