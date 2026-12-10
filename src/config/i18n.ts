@@ -118,6 +118,8 @@ export interface UiStrings {
   iconNone: string;
   iconCustomPh: string;
   iconUpload: string;
+  btnCancelExport: string;
+  exportCancelledMsg: string;
 }
 
 export const STRINGS: Record<LangCode, UiStrings> = {
@@ -220,7 +222,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     iconPickerTitle: "Card Icon",
     iconNone: "None",
     iconCustomPh: "Custom emoji...",
-    iconUpload: "Upload"
+    iconUpload: "Upload",
+    btnCancelExport: "Cancel",
+    exportCancelledMsg: "Export cancelled."
   },
   vi: {
     brandSub: "Studio Video Đua Phần Cứng",
@@ -321,7 +325,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     iconPickerTitle: "Chọn Icon Card",
     iconNone: "Tắt icon",
     iconCustomPh: "Dán emoji...",
-    iconUpload: "Tải ảnh"
+    iconUpload: "Tải ảnh",
+    btnCancelExport: "Hủy",
+    exportCancelledMsg: "Đã hủy xuất video."
   },
   ja: {
     brandSub: "ハードウェア描画レース動画スタジオ",
@@ -422,7 +428,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     iconPickerTitle: "カードアイコン",
     iconNone: "なし",
     iconCustomPh: "絵文字を入力...",
-    iconUpload: "アップロード"
+    iconUpload: "アップロード",
+    btnCancelExport: "キャンセル",
+    exportCancelledMsg: "書き出しをキャンセルしました。"
   },
   zh: {
     brandSub: "硬件绘图竞速视频工坊",
@@ -523,7 +531,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     iconPickerTitle: "选择卡片图标",
     iconNone: "无图标",
     iconCustomPh: "输入自定义表情...",
-    iconUpload: "上传图标"
+    iconUpload: "上传图标",
+    btnCancelExport: "取消",
+    exportCancelledMsg: "已取消导出。"
   },
   ko: {
     brandSub: "하드웨어 드로잉 레이스 스튜디오",
@@ -624,7 +634,9 @@ export const STRINGS: Record<LangCode, UiStrings> = {
     iconPickerTitle: "카드 아이콘",
     iconNone: "없음",
     iconCustomPh: "이모지 입력...",
-    iconUpload: "업로드"
+    iconUpload: "업로드",
+    btnCancelExport: "취소",
+    exportCancelledMsg: "내보내기가 취소되었습니다."
   }
 };
 

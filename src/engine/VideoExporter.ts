@@ -63,7 +63,10 @@ export async function exportRaceVideo(
       });
 
       for (let f = 0; f < totalFrames; f++) {
-        if (signal?.aborted) throw new Error("Export cancelled");
+        if (signal?.aborted) {
+          try { encoder.close(); } catch {}
+          throw new DOMException("Export cancelled", "AbortError");
+        }
         const tSec = f / fps;
         renderer.renderFrame(ctx, w, h, tSec, config, tiers);
         const frame = new VideoFrame(offCanvas, {
@@ -84,7 +87,10 @@ export async function exportRaceVideo(
       onProgress(100);
       const blob = new Blob([target.buffer], { type: "video/mp4" });
       return { blob, ext: "mp4", filename: `cpu-gpu-meme-${config.effect}-${config.layout}.mp4` };
-    } catch {
+    } catch (err) {
+      if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        throw err;
+      }
       // Gracefully fall through to MediaRecorder
     }
   }
@@ -126,32 +132,36 @@ export async function exportRaceVideo(
   recorder.start(120);
 
   const startMs = performance.now();
-  await new Promise<void>((resolve, reject) => {
-    const step = () => {
-      if (signal?.aborted) {
-        recorder.stop();
-        reject(new Error("Export cancelled"));
-        return;
-      }
-      const elapsed = (performance.now() - startMs) / 1000;
-      renderer.renderFrame(ctx, w, h, Math.min(tl.totalDuration, elapsed), config, tiers, {
-        onWorkTick: (tier) => audio.playWorkTick(tier),
-        onClimax: () => audio.playClimax(config.effect),
-        onReplayWhoosh: () => audio.playReplayWhoosh()
-      });
-      onProgress(Math.min(99, Math.round((elapsed / tl.totalDuration) * 100)));
-      if (elapsed >= tl.totalDuration) {
-        recorder.stop();
-        resolve();
-      } else {
-        requestAnimationFrame(step);
-      }
-    };
-    requestAnimationFrame(step);
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const step = () => {
+        if (signal?.aborted) {
+          if (recorder.state !== "inactive") recorder.stop();
+          reject(new DOMException("Export cancelled", "AbortError"));
+          return;
+        }
+        const elapsed = (performance.now() - startMs) / 1000;
+        renderer.renderFrame(ctx, w, h, Math.min(tl.totalDuration, elapsed), config, tiers, {
+          onWorkTick: (tier) => audio.playWorkTick(tier),
+          onClimax: () => audio.playClimax(config.effect),
+          onReplayWhoosh: () => audio.playReplayWhoosh()
+        });
+        onProgress(Math.min(99, Math.round((elapsed / tl.totalDuration) * 100)));
+        if (elapsed >= tl.totalDuration) {
+          if (recorder.state !== "inactive") recorder.stop();
+          resolve();
+        } else {
+          requestAnimationFrame(step);
+        }
+      };
+      requestAnimationFrame(step);
+    });
 
-  const blob = await donePromise;
-  onProgress(100);
-  const ext = isMp4 ? "mp4" : "webm";
-  return { blob, ext, filename: `cpu-gpu-meme-${config.effect}-${config.layout}.${ext}` };
+    const blob = await donePromise;
+    onProgress(100);
+    const ext = isMp4 ? "mp4" : "webm";
+    return { blob, ext, filename: `cpu-gpu-meme-${config.effect}-${config.layout}.${ext}` };
+  } finally {
+    videoStream.getTracks().forEach((t) => t.stop());
+  }
 }

@@ -106,6 +106,7 @@ function bootstrap(): void {
   let lightboxIdx = 0;
   let activeProSlot = 0;
   let isExporting = false;
+  let exportAbortCtrl: AbortController | null = null;
 
   const stageCanvas = document.getElementById("stage-canvas") as HTMLCanvasElement;
   const stageCtx = stageCanvas.getContext("2d")!;
@@ -367,6 +368,7 @@ function bootstrap(): void {
     setText("txt-icon-picker-title", s.iconPickerTitle);
     setText("btn-icon-none", s.iconNone);
     setText("btn-upload-mini-icon", s.iconUpload);
+    setText("btn-cancel-export", s.btnCancelExport);
 
     (document.getElementById("input-img-url") as HTMLInputElement).placeholder = s.pastePlaceholder;
     (document.getElementById("input-prompt-subject") as HTMLInputElement).placeholder = s.promptSubjectPh;
@@ -490,6 +492,7 @@ function bootstrap(): void {
 
   // Global Clipboard Paste (Image bitmap OR URL!)
   window.addEventListener("paste", async (e) => {
+    if (isExporting) return;
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const it of Array.from(items)) {
@@ -829,23 +832,82 @@ function bootstrap(): void {
     renderer.resetAudioTriggers();
   });
 
-  // Export MP4 / WebM
+  // Export MP4 / WebM (with full UI lock + Cancel support!)
+  const appShell = document.getElementById("app")!;
+  const btnHeaderExport = document.getElementById("btn-header-export") as HTMLButtonElement;
+  const txtHeaderExport = document.getElementById("txt-header-export")!;
+  const btnExportMain = document.getElementById("btn-export-main") as HTMLButtonElement;
+  const btnCancelExport = document.getElementById("btn-cancel-export") as HTMLButtonElement;
+
+  function setExportLock(locked: boolean, pct = 0): void {
+    const s = STRINGS[config.lang];
+    appShell.classList.toggle("is-exporting", locked);
+
+    const disableIds = [
+      "btn-header-export",
+      "btn-export-main",
+      "sel-quality",
+      "sel-fps",
+      "btn-lang",
+      "btn-theme-toggle",
+      "btn-play-pause",
+      "btn-restart",
+      "btn-jump-climax",
+      "rng-scrubber"
+    ];
+    disableIds.forEach((id) => {
+      const el = document.getElementById(id) as HTMLButtonElement | HTMLSelectElement | HTMLInputElement | null;
+      if (el) el.disabled = locked;
+    });
+    document.querySelectorAll<HTMLButtonElement>(".wb-tab").forEach((b) => {
+      b.disabled = locked;
+    });
+
+    if (locked) {
+      const base = s.exportingMsg.replace(/\.+$/, "");
+      const label = `⏳ ${base} ${pct}%...`;
+      txtHeaderExport.textContent = label;
+      btnExportMain.textContent = label;
+    } else {
+      txtHeaderExport.textContent = s.btnExportVideo;
+      btnExportMain.textContent = s.btnExportVideo;
+    }
+  }
+
+  btnCancelExport?.addEventListener("click", () => {
+    if (isExporting && exportAbortCtrl) {
+      exportAbortCtrl.abort();
+    }
+  });
+
   const runExport = async () => {
     if (isExporting) return;
     isExporting = true;
+    exportAbortCtrl = new AbortController();
     audio.ensureContext();
     const progWrap = document.getElementById("export-progress-wrap")!;
     const barFill = document.getElementById("exp-bar-fill")!;
     const statusEl = document.getElementById("exp-status")!;
+    barFill.style.width = "0%";
+    statusEl.textContent = "0%";
     progWrap.classList.remove("hidden");
+    setExportLock(true, 0);
+
     config.exportQuality = (document.getElementById("sel-quality") as HTMLSelectElement).value as "720p" | "1080p";
     config.exportFps = Number((document.getElementById("sel-fps") as HTMLSelectElement).value) as 30 | 60;
 
     try {
-      const res = await exportRaceVideo(config, tiers, audio, (pct) => {
-        barFill.style.width = `${pct}%`;
-        statusEl.textContent = `${pct}%`;
-      });
+      const res = await exportRaceVideo(
+        config,
+        tiers,
+        audio,
+        (pct) => {
+          barFill.style.width = `${pct}%`;
+          statusEl.textContent = `${pct}%`;
+          setExportLock(true, pct);
+        },
+        exportAbortCtrl.signal
+      );
       const url = URL.createObjectURL(res.blob);
       const a = document.createElement("a");
       a.href = url;
@@ -854,15 +916,21 @@ function bootstrap(): void {
       window.setTimeout(() => URL.revokeObjectURL(url), 5000);
       showToast(STRINGS[config.lang].exportDoneMsg);
     } catch (err) {
-      showToast(String(err));
+      const isAbort = err instanceof DOMException && err.name === "AbortError";
+      showToast(isAbort ? STRINGS[config.lang].exportCancelledMsg : String(err));
     } finally {
       isExporting = false;
-      window.setTimeout(() => progWrap.classList.add("hidden"), 1500);
+      exportAbortCtrl = null;
+      setExportLock(false);
+      window.setTimeout(() => {
+        if (!isExporting) progWrap.classList.add("hidden");
+      }, 1000);
     }
   };
 
-  document.getElementById("btn-export-main")?.addEventListener("click", () => void runExport());
-  document.getElementById("btn-header-export")?.addEventListener("click", () => {
+  btnExportMain?.addEventListener("click", () => void runExport());
+  btnHeaderExport?.addEventListener("click", () => {
+    if (isExporting) return;
     document.querySelector<HTMLButtonElement>('.wb-tab[data-tab="export"]')?.click();
     void runExport();
   });

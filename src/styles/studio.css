@@ -271,9 +271,58 @@ html, body {
 .wb-btn-primary.sm,
 .wb-btn-secondary.sm,
 .wb-btn-ghost.sm,
-.wb-btn-accent.sm {
+.wb-btn-accent.sm,
+.wb-btn-danger.sm {
   padding: 7px 12px;
   font-size: 0.8rem;
+}
+
+.wb-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.wb-btn-danger:hover {
+  background: rgba(244, 63, 94, 0.28);
+  border-color: #f43f5e;
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+/* LOCK ALL MUTATING CONTROLS WHILE EXPORTING (EXCEPT CANCEL!) */
+.studio-shell.is-exporting .wb-header-actions,
+.studio-shell.is-exporting .wb-tabs,
+.studio-shell.is-exporting .tab-panel:not([data-panel="export"]),
+.studio-shell.is-exporting .export-card .field-row,
+.studio-shell.is-exporting #btn-export-main,
+.studio-shell.is-exporting .transport-bar {
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.studio-shell.is-exporting #export-progress-wrap,
+.studio-shell.is-exporting #btn-cancel-export {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
 }
 
 .wb-icon-btn {
